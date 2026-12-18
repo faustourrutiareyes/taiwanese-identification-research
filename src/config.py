@@ -13,6 +13,10 @@ SAMPLE_PATH = OUTPUT_DIR / "data" / "analysis_sample.csv"
 # Survey waves of the Taiwan Social Change Survey used in the analysis.
 WAVES = (2012, 2013, 2014)
 
+# Waves whose party column is the follow-up "which party do you lean toward?"
+# rather than "which party do you support?" (see PARTY_RULES in recode.py).
+LEAN_QUESTION_WAVES = (2013,)
+
 # Taiwan's ROC calendar: ROC year = Gregorian year - 1911.
 ROC_OFFSET = 1911
 

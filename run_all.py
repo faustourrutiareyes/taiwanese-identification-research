@@ -1,6 +1,6 @@
 """Reproduce every table and figure from the raw survey extracts.
 
-uv run python run_all.py          # full run, a few minutes on a laptop
+uv run python run_all.py          # full run, about two minutes on a laptop
 uv run python run_all.py --fast   # quick check with fewer tuning iterations
 """
 

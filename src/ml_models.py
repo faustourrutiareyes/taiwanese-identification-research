@@ -1,4 +1,4 @@
-"""Step 3: how well can flexible models predict party identification?
+"""Step 5: how well can flexible models predict party identification?
 
 Uses the full covariate set of model (4) in covariate_blocks.py and compares
 a logit with tree-based learners on one stratified 80/20 train/test split:
@@ -8,10 +8,12 @@ a logit with tree-based learners on one stratified 80/20 train/test split:
     * random forest, gradient boosting, XGBoost and CatBoost, each tuned by
       randomized search with 5-fold CV on the training set only
 
-The test set is touched once, for the final scores. Variable importance is
-measured by grouped permutation on the test set: all dummy columns that
-come from one survey question are shuffled together, so a question with
-many categories is not split across many small importances.
+The test set is used only for the final scores. The model shown in the
+importance figure is the one with the best cross-validated AUC on the training
+set, so the test set plays no part in choosing it. Importance is measured by
+grouped permutation on the test set: all dummy columns that come from one
+survey question are shuffled together, so a question with many categories is
+not split across many small importances.
 
 Outputs: output/tables/model_comparison.{csv,tex,md} and
          output/figures/permutation_importance.png
@@ -42,11 +44,14 @@ from sklearn.model_selection import (
     cross_val_score,
     train_test_split,
 )
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
+from src.build_sample import load_partisans
 from src.config import FIGURE_DIR, N_FOLDS, SEED, TABLE_DIR, ensure_output_dirs
-from src.covariate_blocks import load_partisans
+from src.tables import latex_row, markdown_header, markdown_row, write_latex, write_lines
 
 # Survey questions used as predictors, grouped as in covariate_blocks.py.
 CATEGORICAL = ["education", "marital_status", "identity", "independence", "vote_2012", "wave"]
@@ -116,7 +121,11 @@ def pruned_tree(X_train: pd.DataFrame, y_train: pd.Series, cv) -> DecisionTreeCl
 
 def candidate_models(n_iter: int, cv, X_train, y_train) -> dict:
     return {
-        "Logit (model 4 covariates)": LogisticRegression(C=1e6, max_iter=10_000),
+        # Scaling leaves an unpenalized logit's predictions unchanged but makes the optimizer
+        # converge to the same digits on every machine.
+        "Logit (model 4 covariates)": make_pipeline(
+            StandardScaler(), LogisticRegression(C=1e6, max_iter=10_000)
+        ),
         "Decision tree (unpruned)": DecisionTreeClassifier(random_state=SEED),
         "Decision tree (pruned, CV)": pruned_tree(X_train, y_train, cv),
         "Random forest": search(
@@ -192,23 +201,24 @@ def grouped_permutation_importance(
 
 def write_tables(results: pd.DataFrame) -> None:
     results.to_csv(TABLE_DIR / "model_comparison.csv", index=False)
-    md = ["| Model | Test accuracy | Test F1 (DPP) | Test AUC |", "| --- | ---: | ---: | ---: |"]
-    tex = [
-        "\\begin{table}[htbp]",
-        "\\centering",
-        "\\caption{Out-of-sample performance on the held-out 20\\% test set}",
-        "\\label{tab:model_comparison}",
-        "\\begin{tabular}{lccc}",
-        "\\toprule",
-        "Model & Accuracy & F1 (DPP) & AUC \\\\",
-        "\\midrule",
-    ]
+    md = markdown_header(
+        ["CV AUC (training set)", "Test accuracy", "Test F1 (DPP)", "Test AUC"], corner="Model"
+    )
+    tex = []
     for row in results.itertuples():
-        md.append(f"| {row.model} | {row.accuracy:.3f} | {row.f1_dpp:.3f} | {row.auc:.3f} |")
-        tex.append(f"{row.model} & {row.accuracy:.3f} & {row.f1_dpp:.3f} & {row.auc:.3f} \\\\")
-    tex += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
-    (TABLE_DIR / "model_comparison.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    (TABLE_DIR / "model_comparison.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
+        cells = [f"{v:.3f}" for v in (row.cv_auc, row.accuracy, row.f1_dpp, row.auc)]
+        md.append(markdown_row(row.model, cells))
+        tex.append(latex_row(row.model, cells))
+    write_lines(TABLE_DIR / "model_comparison.md", md)
+    write_latex(
+        TABLE_DIR / "model_comparison.tex",
+        caption="Out-of-sample performance on the held-out 20\\% test set",
+        label="tab:model_comparison",
+        n_columns=4,
+        header="Model & CV AUC (training set) & Accuracy & F1 (DPP) & AUC \\\\",
+        body=tex,
+        small=False,
+    )
 
 
 def plot_importance(importance: pd.DataFrame, model_name: str) -> None:
@@ -237,23 +247,31 @@ def main(fast: bool = False) -> pd.DataFrame:
     for name, model in candidate_models(5 if fast else 30, cv, X_train, y_train).items():
         model = clone(model).fit(X_train, y_train)
         best = getattr(model, "best_estimator_", model)
+        if isinstance(model, RandomizedSearchCV):
+            cv_auc = model.best_score_
+        else:
+            cv_auc = cross_val_score(model, X_train, y_train, cv=cv, scoring="roc_auc").mean()
         probability = best.predict_proba(X_test)[:, 1]
         prediction = (probability >= 0.5).astype(int)
         rows.append(
             {
                 "model": name,
+                "cv_auc": cv_auc,
                 "accuracy": accuracy_score(y_test, prediction),
                 "f1_dpp": f1_score(y_test, prediction),
                 "auc": roc_auc_score(y_test, probability),
             }
         )
         fitted[name] = best
-        print(f"{name:<30} accuracy {rows[-1]['accuracy']:.3f}  AUC {rows[-1]['auc']:.3f}")
+        print(
+            f"{name:<30} CV AUC {cv_auc:.3f}  test accuracy {rows[-1]['accuracy']:.3f}  "
+            f"test AUC {rows[-1]['auc']:.3f}"
+        )
 
     results = pd.DataFrame(rows)
     write_tables(results)
 
-    best_name = results.loc[results["auc"].idxmax(), "model"]
+    best_name = results.loc[results["cv_auc"].idxmax(), "model"]
     importance = grouped_permutation_importance(fitted[best_name], X_test, y_test, groups)
     importance.to_csv(TABLE_DIR / "permutation_importance.csv", index=False)
     plot_importance(importance, best_name)

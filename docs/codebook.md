@@ -14,12 +14,16 @@ first match wins, so these tables are the complete record of how answers were co
   ("2-3萬元以下" = 2.5; "1萬元以下" = 0.5; open top brackets = 1.25 times the floor;
   no job or no income = 0). Refusals and "don't know" are set to 0 in the models and flagged by
   `income_personal_missing` / `income_household_missing`.
-- `leaner`: 1 if the party answer is 泛藍 (leans KMT) or 泛綠 (leans DPP), offered only in 2013
-  and 2014.
+- `leaner`: 1 for DPP and KMT partisans in 2013, whose party comes from the follow-up question
+  (Q96, which party do you lean toward) instead of the support question.
 
 ## `party`: Party identification (outcome: DPP = 1, KMT = 0, others excluded)
 
 Source column: `political_party`
+
+The question differs by wave. 2012 (F11) and 2014 (h5) ask which party the respondent supports.
+2013 (Q96) asks which party the respondent leans toward, and was skipped (跳答) by the 749 who
+had already named a party in Q95. The extract does not include Q95.
 
 | Raw answer | Recoded | 2012 | 2013 | 2014 |
 | --- | --- | ---: | ---: | ---: |
@@ -27,6 +31,7 @@ Source column: `political_party`
 | 泛綠 | DPP | 0 | 32 | 82 |
 | 國民黨 | KMT | 462 | 143 | 249 |
 | 泛藍 | KMT | 0 | 41 | 90 |
+| 跳答 | Named a party in Q95 (not in extract) | 0 | 749 | 0 |
 | 不知道 | Other or none | 86 | 3 | 6 |
 | 其他 | Other or none | 1 | 0 | 0 |
 | 其他政黨,請說明 | Other or none | 0 | 2 | 6 |
@@ -40,7 +45,6 @@ Source column: `political_party`
 | 無黨籍 | Other or none | 0 | 0 | 41 |
 | 綠黨 | Other or none | 12 | 0 | 0 |
 | 親民黨 | Other or none | 10 | 3 | 12 |
-| 跳答 | Other or none | 0 | 749 | 0 |
 | 都差不多 | Other or none | 1,115 | 0 | 0 |
 | 都沒有/都支持 | Other or none | 0 | 838 | 0 |
 | 都沒有___都支持 | Other or none | 0 | 0 | 1,165 |

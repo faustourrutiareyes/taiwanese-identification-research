@@ -17,6 +17,12 @@ from src.config import ROOT, WAVES
 
 CODEBOOK_PATH = ROOT / "docs" / "codebook.md"
 
+PARTY_NOTE = [
+    "The question differs by wave. 2012 (F11) and 2014 (h5) ask which party the respondent supports.",
+    "2013 (Q96) asks which party the respondent leans toward, and was skipped (跳答) by the 749 who",
+    "had already named a party in Q95. The extract does not include Q95.",
+]
+
 # (raw column, analysis variable, description, rules, default label)
 VARIABLES = [
     (
@@ -105,12 +111,14 @@ def main() -> None:
         '  ("2-3萬元以下" = 2.5; "1萬元以下" = 0.5; open top brackets = 1.25 times the floor;',
         '  no job or no income = 0). Refusals and "don\'t know" are set to 0 in the models and flagged by',
         "  `income_personal_missing` / `income_household_missing`.",
-        "- `leaner`: 1 if the party answer is 泛藍 (leans KMT) or 泛綠 (leans DPP), offered only in 2013",
-        "  and 2014.",
+        "- `leaner`: 1 for DPP and KMT partisans in 2013, whose party comes from the follow-up question",
+        "  (Q96, which party do you lean toward) instead of the support question.",
         "",
     ]
     for raw_column, variable, description, rules, default in VARIABLES:
         lines += [f"## `{variable}`: {description}", "", f"Source column: `{raw_column}`", ""]
+        if variable == "party":
+            lines += [*PARTY_NOTE, ""]
         if variable == "vote_2008":
             # 2014 reuses the column for a referendum-ballot question.
             lines += markdown_table(crosswalk(raw_column, rules, default, waves=(2012, 2013)))

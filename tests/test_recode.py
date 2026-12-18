@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from src import recode
-from src.build_sample import build_sample
+from src.build_sample import build_sample, load_wave
 
 
 @pytest.mark.parametrize(
@@ -18,6 +18,7 @@ from src.build_sample import build_sample
         ("泛綠", "DPP"),
         ("親民黨", "Other or none"),
         ("都差不多", "Other or none"),
+        ("跳答", recode.NAMED_PARTY_IN_Q95),
     ],
 )
 def test_party_rules(raw, expected):
@@ -96,3 +97,30 @@ def test_sample():
 )
 def test_vote_2012_rules(raw, expected):
     assert recode.apply_rules(pd.Series([raw]), recode.VOTE_2012_RULES, "No answer")[0] == expected
+
+
+def test_2013_party_column_is_the_lean_question():
+    """The column matches the published marginals of Q96, "which party do you lean toward?".
+
+    Source: frequency table in the TSCS 2013 report (round 6, year 4, questionnaire II),
+    https://www2.ios.sinica.edu.tw/sc/cht/download-tscs13.pdf. In Q95, the support
+    question, the KMT and the DPP have 361 supporters each.
+    """
+    counts = load_wave(2013)["political_party"].value_counts()
+    published_q96 = {
+        "國民黨": 143,
+        "民進黨": 89,
+        "泛藍": 41,
+        "泛綠": 32,
+        "都沒有/都支持": 838,
+        "跳答": 749,
+    }
+    assert {answer: int(counts[answer]) for answer in published_q96} == published_q96
+
+
+def test_leaners_are_exactly_the_2013_partisans():
+    sample, _ = build_sample()
+    partisans = sample[sample["partisan"] == 1]
+    assert (partisans["leaner"] == (partisans["wave"] == 2013)).all()
+    assert (sample.loc[sample["partisan"] == 0, "leaner"] == 0).all()
+    assert (sample["party"] == recode.NAMED_PARTY_IN_Q95).sum() == 749

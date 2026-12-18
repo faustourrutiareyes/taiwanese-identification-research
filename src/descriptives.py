@@ -1,4 +1,4 @@
-"""Summary statistics: how do DPP and KMT supporters differ?
+"""Step 2: how do DPP and KMT supporters differ?
 
 Reports the mean of each covariate (shares for categories) among DPP and
 KMT partisans, the difference, and a two-sided Welch t-test p-value.
@@ -13,8 +13,9 @@ from __future__ import annotations
 import pandas as pd
 from scipy.stats import ttest_ind
 
+from src.build_sample import load_partisans
 from src.config import TABLE_DIR, ensure_output_dirs
-from src.covariate_blocks import load_partisans
+from src.tables import format_p_value, latex_row, markdown_row, write_latex, write_lines
 
 CATEGORIES = {
     "education": [
@@ -89,39 +90,33 @@ def write_tables(table: pd.DataFrame) -> None:
         f"| | DPP (n={n_dpp:,}) | KMT (n={n_kmt:,}) | Difference | p-value |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
-    tex = [
-        "\\begin{table}[htbp]",
-        "\\centering",
-        "\\caption{Characteristics of DPP and KMT partisans, TSCS 2012--2014}",
-        "\\label{tab:descriptives}",
-        "\\small",
-        "\\begin{tabular}{lcccc}",
-        "\\toprule",
-        f" & DPP & KMT & Difference & $p$-value \\\\ & ($n={n_dpp:,}$) & ($n={n_kmt:,}$) & & \\\\",
-        "\\midrule",
-    ]
-    current = None
+    tex = []
+    current = ""
     for row in table.itertuples():
-        if row.section and row.section != current:
+        if row.section != current:
             current = row.section
             md.append(f"| *{current}* | | | | |")
             tex.append(f"\\multicolumn{{5}}{{l}}{{\\textit{{{current}}}}} \\\\")
-        indent = "\\quad " if row.section else ""
-        cells = [fmt(row.dpp), fmt(row.kmt), fmt(row.difference), f"{row.p_value:.3f}"]
-        md.append(f"| {row.variable.replace(chr(92), '')} | " + " | ".join(cells) + " |")
-        tex.append(f"{indent}{row.variable} & " + " & ".join(cells) + " \\\\")
-    tex += [
-        "\\bottomrule",
-        "\\end{tabular}",
-        "\\begin{minipage}{0.9\\linewidth}\\footnotesize",
-        "\\vspace{4pt}Notes: Means, or shares for categories, among respondents who identify with or lean",
-        "toward each party. Income means exclude refusals and ``don't know''. $p$-values are from",
-        "two-sided Welch $t$-tests of equal means.",
-        "\\end{minipage}",
-        "\\end{table}",
-    ]
-    (TABLE_DIR / "descriptives.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    (TABLE_DIR / "descriptives.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
+        cells = [fmt(row.dpp), fmt(row.kmt), fmt(row.difference), format_p_value(row.p_value)]
+        md.append(markdown_row(row.variable.replace("\\", ""), cells))
+        tex_cells = [cell.replace("<0.001", "$<$0.001") for cell in cells]
+        tex.append(latex_row(("\\quad " if row.section else "") + row.variable, tex_cells))
+    write_lines(TABLE_DIR / "descriptives.md", md)
+    write_latex(
+        TABLE_DIR / "descriptives.tex",
+        caption="Characteristics of DPP and KMT partisans, TSCS 2012--2014",
+        label="tab:descriptives",
+        n_columns=4,
+        header=" & DPP & KMT & Difference & $p$-value \\\\ "
+        f"& ($n={n_dpp:,}$) & ($n={n_kmt:,}$) & & \\\\",
+        body=tex,
+        notes=[
+            "Means, or shares for categories, among respondents who identify with or lean",
+            "toward each party. Income means exclude refusals and ``don't know''. $p$-values are from",
+            "two-sided Welch $t$-tests of equal means.",
+        ],
+        notes_width=0.9,
+    )
 
 
 def main() -> pd.DataFrame:

@@ -15,6 +15,7 @@ import pandas as pd
 from src import recode
 from src.config import (
     DATA_DIR,
+    LEAN_QUESTION_WAVES,
     LOG_DIR,
     ROC_OFFSET,
     SAMPLE_PATH,
@@ -41,8 +42,10 @@ def harmonize(raw: pd.DataFrame) -> pd.DataFrame:
     out["female"] = raw["gender"].str.startswith("女").astype(int)
 
     out["party"] = recode.apply_rules(raw["political_party"], recode.PARTY_RULES, "Other or none")
-    # "Leans blue/green" answers exist only in 2013 and 2014 (used in robustness checks).
-    out["leaner"] = raw["political_party"].str.contains("泛藍|泛綠", na=False).astype(int)
+    # The 2013 extract holds the "lean toward" follow-up, so its partisans are all leaners.
+    out["leaner"] = (
+        raw["wave"].isin(LEAN_QUESTION_WAVES) & out["party"].isin(["DPP", "KMT"])
+    ).astype(int)
     out["identity"] = recode.apply_rules(
         raw["taiwanese_or_chinese"], recode.IDENTITY_RULES, "Other or no answer"
     )
@@ -62,6 +65,27 @@ def harmonize(raw: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def estimation_mask(sample: pd.DataFrame) -> pd.Series:
+    """Partisans whose education and marital status fall in a named category."""
+    return (
+        (sample["partisan"] == 1)
+        & (sample["education"] != "Other")
+        & (sample["marital_status"] != "Other")
+    )
+
+
+def load_partisans() -> pd.DataFrame:
+    """The estimation sample every model uses, read from the file this step writes."""
+    if not SAMPLE_PATH.exists():
+        main()
+    sample = pd.read_csv(SAMPLE_PATH)
+    partisans = sample[estimation_mask(sample)].copy()
+    partisans["age_decades"] = partisans["age"] / 10
+    for column in ("income_personal", "income_household"):
+        partisans[column] = partisans[column].fillna(0.0)  # flagged by *_missing
+    return partisans.reset_index(drop=True)
+
+
 def build_sample() -> tuple[pd.DataFrame, list[tuple[str, int]]]:
     """Return the pooled sample and a log of (step, respondents kept)."""
     pooled = pd.concat([harmonize(load_wave(year)) for year in WAVES], ignore_index=True)
@@ -74,6 +98,7 @@ def build_sample() -> tuple[pd.DataFrame, list[tuple[str, int]]]:
     pooled["dpp"] = (pooled["party"] == "DPP").astype(int)
     pooled["partisan"] = pooled["party"].isin(["DPP", "KMT"]).astype(int)
     log.append(("Identify with or lean toward the DPP or KMT", int(pooled["partisan"].sum())))
+    log.append(("With classified education and marital status", int(estimation_mask(pooled).sum())))
 
     # Income is often refused; keep those respondents and flag the gap.
     for column in ("income_personal", "income_household"):
@@ -99,7 +124,13 @@ def write_log(sample: pd.DataFrame, log: list[tuple[str, int]]) -> None:
         dpp = int(group["dpp"].sum())
         kmt = len(group) - dpp
         lines.append(f"| {wave} | {dpp:,} | {kmt:,} | {dpp / len(group):.1%} |")
+    skipped = int((sample["party"] == recode.NAMED_PARTY_IN_Q95).sum())
     lines += [
+        "",
+        f"The 2013 extract holds the follow-up question (Q96, which party do you lean toward). The "
+        f"{skipped:,}",
+        "respondents who had already named a party in Q95 skipped it, so their party is unknown here and",
+        "the 2013 partisans are only those who named a side when asked which way they lean.",
         "",
         "## Missing income",
         "",

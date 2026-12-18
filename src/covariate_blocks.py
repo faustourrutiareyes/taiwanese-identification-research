@@ -1,4 +1,4 @@
-"""Step 2: how much does each block of covariates explain?
+"""Step 3: how much does each block of covariates explain?
 
 Estimates four nested logit models of DPP (versus KMT) identification among
 partisans, adding one block of covariates at a time:
@@ -9,8 +9,8 @@ partisans, adding one block of covariates at a time:
     3. + Stance on independence versus unification
     4. + Vote in the 2012 presidential election
 
-For each model it reports average marginal effects with heteroskedasticity-
-robust standard errors, McFadden's pseudo R-squared, and the out-of-sample
+For each model it reports average marginal effects (marginal_effects.py) with
+heteroskedasticity-robust standard errors, McFadden's pseudo R-squared, and the out-of-sample
 AUC from stratified 5-fold cross-validation. The question is "identity or
 class?", so the comparison of interest is how much fit each block adds.
 
@@ -22,7 +22,6 @@ Run from the repository root:  python -m src.covariate_blocks
 
 from __future__ import annotations
 
-import re
 import warnings
 
 import matplotlib
@@ -36,7 +35,17 @@ from sklearn.metrics import roc_auc_score, roc_curve
 from sklearn.model_selection import StratifiedKFold
 from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
-from src.config import FIGURE_DIR, N_FOLDS, SAMPLE_PATH, SEED, TABLE_DIR, ensure_output_dirs
+from src.build_sample import load_partisans
+from src.config import FIGURE_DIR, N_FOLDS, SEED, TABLE_DIR, ensure_output_dirs
+from src.marginal_effects import average_marginal_effects
+from src.tables import (
+    latex_row,
+    markdown_header,
+    markdown_row,
+    stars,
+    write_latex,
+    write_lines,
+)
 
 SES_TERMS = [
     "age_decades",
@@ -83,25 +92,19 @@ DISPLAY_ROWS = [
     ("C(vote_2012, Treatment('Ma (KMT)'))[T.Did not vote]", "Did not vote"),
     ("C(vote_2012, Treatment('Ma (KMT)'))[T.No answer]", "Vote: no answer"),
 ]
+# Color-blind safe colors, with a dash pattern each so the curves also read in greyscale.
+ROC_STYLES = [
+    {"color": "#777777", "linestyle": ":"},
+    {"color": "#D55E00", "linestyle": "--"},
+    {"color": "#0072B2", "linestyle": "-."},
+    {"color": "#000000", "linestyle": "-"},
+]
 GROUP_HEADERS = {
     "Primary or less": "Education (vs. senior high)",
     "Identifies as Taiwanese": "National identity (vs. both)",
     "Favors independence": "Independence stance (vs. status quo)",
     "Voted Tsai (DPP) in 2012": "2012 presidential vote (vs. Ma)",
 }
-
-
-def load_partisans() -> pd.DataFrame:
-    sample = pd.read_csv(SAMPLE_PATH)
-    partisans = sample[
-        (sample["partisan"] == 1)
-        & (sample["education"] != "Other")
-        & (sample["marital_status"] != "Other")
-    ].copy()
-    partisans["age_decades"] = partisans["age"] / 10
-    for column in ("income_personal", "income_household"):
-        partisans[column] = partisans[column].fillna(0.0)  # flagged by *_missing
-    return partisans.reset_index(drop=True)
 
 
 def formula(terms: list[str]) -> str:
@@ -138,17 +141,12 @@ def fold_aucs(data: pd.DataFrame, predictions: np.ndarray) -> np.ndarray:
     )
 
 
-def stars(p_value: float) -> str:
-    return "***" if p_value < 0.01 else "**" if p_value < 0.05 else "*" if p_value < 0.1 else ""
-
-
-def summarize(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def summarize(data: pd.DataFrame) -> tuple[dict, pd.DataFrame, dict]:
     """Fit every block; return AME estimates, fit statistics and OOF predictions."""
     effects, fit_rows, oof = {}, [], {}
     for name, terms in BLOCKS.items():
         result = fit_block(data, terms)
-        margins = result.get_margeff(at="overall", dummy=True).summary_frame()
-        effects[name] = margins.rename(columns={"dy/dx": "ame", "Std. Err.": "se", "Pr(>|z|)": "p"})
+        effects[name] = average_marginal_effects(result)
         oof[name] = cross_validated_predictions(data, terms)
         aucs = fold_aucs(data, oof[name])
         fit_rows.append(
@@ -194,64 +192,43 @@ def table_cells(effects: dict, fit: pd.DataFrame) -> list[tuple[str, list[str]]]
     return rows
 
 
-def write_latex(rows: list[tuple[str, list[str]]]) -> None:
-    lines = [
-        "\\begin{table}[htbp]",
-        "\\centering",
-        "\\caption{Nested logit models of DPP versus KMT identification: average marginal effects}",
-        "\\label{tab:covariate_blocks}",
-        "\\small",
-        "\\begin{tabular}{l" + "c" * len(BLOCKS) + "}",
-        "\\toprule",
-        " & " + " & ".join(BLOCKS) + " \\\\",
-        "\\midrule",
-    ]
+def write_tables(rows: list[tuple[str, list[str]]]) -> None:
+    tex, md = [], markdown_header(list(BLOCKS))
     for label, cells in rows:
         if label.startswith("__header__"):
-            lines.append(
-                f"\\multicolumn{{{len(BLOCKS) + 1}}}{{l}}{{\\textit{{{label[10:]}}}}} \\\\"
-            )
+            title = label.removeprefix("__header__")
+            tex.append(f"\\multicolumn{{{len(BLOCKS) + 1}}}{{l}}{{\\textit{{{title}}}}} \\\\")
+            md.append(f"| *{title}* |" + " |" * len(BLOCKS))
         elif label == "__rule__":
-            lines.append("\\midrule")
+            tex.append("\\midrule")
         else:
-            cells = [re.sub(r"(\*+)$", r"$^{\1}$", cell) for cell in cells]
-            lines.append(f"{label} & " + " & ".join(cells) + " \\\\")
-    lines += [
-        "\\bottomrule",
-        "\\end{tabular}",
-        "\\begin{minipage}{0.95\\linewidth}\\footnotesize",
-        "\\vspace{4pt}Notes: Sample is respondents to the 2012--2014 Taiwan Social Change Survey who",
-        "identify with or lean toward the DPP or KMT. The outcome is 1 for the DPP. Entries are average",
-        "marginal effects (discrete changes for indicators) with heteroskedasticity-robust (HC1) standard",
-        "errors in parentheses. Income missing indicators are included. AUC is the mean (standard",
-        "deviation) across folds of out-of-fold predictions. $^{*}p<0.1$, $^{**}p<0.05$, $^{***}p<0.01$.",
-        "\\end{minipage}",
-        "\\end{table}",
-    ]
-    (TABLE_DIR / "covariate_blocks.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def write_markdown(rows: list[tuple[str, list[str]]]) -> None:
-    lines = [
-        "| | " + " | ".join(BLOCKS) + " |",
-        "| --- |" + " ---: |" * len(BLOCKS),
-    ]
-    for label, cells in rows:
-        if label.startswith("__header__"):
-            lines.append(f"| *{label[10:]}* |" + " |" * len(BLOCKS))
-        elif label == "__rule__":
-            continue
-        else:
-            clean = label.replace("\\$", "$").replace("$R^2$", "R²")
-            lines.append(f"| {clean} | " + " | ".join(cells) + " |")
-    (TABLE_DIR / "covariate_blocks.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            tex.append(latex_row(label, cells))
+            md.append(markdown_row(label.replace("\\$", "$").replace("$R^2$", "R²"), cells))
+    write_lines(TABLE_DIR / "covariate_blocks.md", md)
+    write_latex(
+        TABLE_DIR / "covariate_blocks.tex",
+        caption="Nested logit models of DPP versus KMT identification: average marginal effects",
+        label="tab:covariate_blocks",
+        n_columns=len(BLOCKS),
+        header=" & " + " & ".join(BLOCKS) + " \\\\",
+        body=tex,
+        notes=[
+            "Sample is respondents to the 2012--2014 Taiwan Social Change Survey who",
+            "identify with or lean toward the DPP or KMT. The outcome is 1 for the DPP. Entries are average",
+            "marginal effects with heteroskedasticity-robust (HC1) standard errors in parentheses. For a",
+            "category, the effect is the mean change in predicted probability from assigning everyone to it",
+            "instead of the reference category. Income missing indicators are included. AUC is the mean",
+            "(standard deviation) across folds of out-of-fold predictions.",
+            "$^{*}p<0.1$, $^{**}p<0.05$, $^{***}p<0.01$.",
+        ],
+    )
 
 
 def plot_roc(data: pd.DataFrame, oof: dict, fit: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(6, 5.5))
-    for (name, predictions), auc in zip(oof.items(), fit["cv_auc"], strict=True):
+    for (name, predictions), auc, style in zip(oof.items(), fit["cv_auc"], ROC_STYLES, strict=True):
         fpr, tpr, _ = roc_curve(data["dpp"], predictions)
-        ax.plot(fpr, tpr, linewidth=2, label=f"{name}  (AUC {auc:.3f})")
+        ax.plot(fpr, tpr, linewidth=2, label=f"{name}  (AUC {auc:.3f})", **style)
     ax.plot([0, 1], [0, 1], linestyle="--", color="grey", linewidth=1)
     ax.set_xlabel("False positive rate")
     ax.set_ylabel("True positive rate")
@@ -268,8 +245,7 @@ def main() -> pd.DataFrame:
     data = load_partisans()
     effects, fit, oof = summarize(data)
     rows = table_cells(effects, fit)
-    write_latex(rows)
-    write_markdown(rows)
+    write_tables(rows)
     plot_roc(data, oof, fit)
     print(fit.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     return fit

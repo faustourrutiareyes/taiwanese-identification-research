@@ -42,11 +42,24 @@ def apply_rules(series: pd.Series, rules: Rules, default: str) -> pd.Series:
     return cleaned.map(label)
 
 
-# Party identification. 2013 and 2014 add "leans blue / leans green"
-# (泛藍 / 泛綠) options that 2012 lacks; leaners are grouped with the party.
+# Party identification. The three extracts do not hold the same question:
+#
+#   2012  F11  "Which party do you support more?"
+#   2013  Q96  "Generally speaking, which party do you lean toward?"
+#   2014  h5   "Which party are you a supporter of?"
+#
+# 2013's Q96 follows Q95, the same support question as 2014's h5. Everyone who
+# named a party in Q95 skipped Q96 and appears here as 跳答 ("skipped"): 749
+# respondents whose party the extract does not contain. They get their own label
+# so that the gap stays visible. "Pan-blue" and "pan-green" (泛藍 / 泛綠) are
+# answers about the camp, offered in 2013 and 2014, and are grouped with the
+# camp's main party.
+NAMED_PARTY_IN_Q95 = "Named a party in Q95 (not in extract)"
+
 PARTY_RULES: Rules = [
     (r"民進黨|泛綠", "DPP"),
     (r"國民黨|泛藍", "KMT"),
+    (r"^跳答$", NAMED_PARTY_IN_Q95),
 ]
 
 # National self-identification. Both orderings of "both Taiwanese and

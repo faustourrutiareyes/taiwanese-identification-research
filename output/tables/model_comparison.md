@@ -1,9 +1,18 @@
-| Model | CV AUC (training set) | Test accuracy | Test F1 (DPP) | Test AUC |
-| --- | ---: | ---: | ---: | ---: |
-| Logit (model 4 covariates) | 0.967 | 0.921 | 0.907 | 0.973 |
-| Decision tree (unpruned) | 0.875 | 0.856 | 0.832 | 0.854 |
-| Decision tree (pruned, CV) | 0.959 | 0.891 | 0.882 | 0.966 |
-| Random forest | 0.971 | 0.930 | 0.916 | 0.973 |
-| Gradient boosting | 0.970 | 0.915 | 0.900 | 0.974 |
-| XGBoost | 0.971 | 0.918 | 0.903 | 0.975 |
-| CatBoost | 0.970 | 0.918 | 0.904 | 0.976 |
+| Model | CV AUC (training set) | Test accuracy | Test F1 (DPP) | Test AUC | Test AUC minus logit [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| *Model (3) covariates* | | | | | |
+| Logit | 0.801 | 0.746 | 0.703 | 0.831 |  |
+| Decision tree (unpruned) | 0.633 | 0.686 | 0.621 | 0.675 | -0.156 [-0.214, -0.097] |
+| Decision tree (pruned, CV) | 0.800 | 0.729 | 0.683 | 0.832 | +0.001 [-0.019, +0.022] |
+| Random forest | 0.807 | 0.761 | 0.715 | 0.849 | +0.018 [-0.001, +0.037] |
+| Gradient boosting | 0.809 | 0.739 | 0.687 | 0.839 | +0.008 [-0.008, +0.025] |
+| XGBoost | 0.813 | 0.743 | 0.690 | 0.836 | +0.005 [-0.011, +0.023] |
+| CatBoost | 0.810 | 0.739 | 0.684 | 0.840 | +0.009 [-0.004, +0.023] |
+| *Model (4) covariates* | | | | | |
+| Logit | 0.971 | 0.954 | 0.946 | 0.978 |  |
+| Decision tree (unpruned) | 0.887 | 0.911 | 0.898 | 0.911 | -0.066 [-0.099, -0.037] |
+| Decision tree (pruned, CV) | 0.967 | 0.961 | 0.955 | 0.980 | +0.002 [-0.009, +0.014] |
+| Random forest | 0.977 | 0.964 | 0.959 | 0.981 | +0.003 [-0.002, +0.009] |
+| Gradient boosting | 0.976 | 0.957 | 0.951 | 0.980 | +0.002 [-0.003, +0.008] |
+| XGBoost | 0.976 | 0.954 | 0.946 | 0.980 | +0.002 [-0.003, +0.011] |
+| CatBoost | 0.976 | 0.961 | 0.955 | 0.978 | +0.000 [-0.003, +0.003] |

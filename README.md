@@ -53,7 +53,8 @@ Each step can also be run on its own, for example `uv run python -m src.covariat
 | `output/tables/` | Markdown and LaTeX tables: `descriptives`, `covariate_blocks` (main table), `robustness`, `interactions`, `model_comparison`, plus `age_identity.md`, `text_numbers.md` and `permutation_importance.csv` |
 | `output/figures/` | `roc_covariate_blocks.png`, `permutation_importance_without_vote.png`, `permutation_importance_with_vote.png` |
 | `output/logs/` | `sample_construction.md`: respondents kept at each step, by wave |
-| `notebooks/` | The original exploratory notebook and a PDF of it, kept for the record (its rendered version is [online](https://faustourrutiareyes.github.io/taiwanese-identification-research/) via `index.html`) |
+| `notebooks/` | The original exploratory notebook and a PDF of it, kept for the record |
+| `index.html` | The [project page](https://faustourrutiareyes.github.io/taiwanese-identification-research/), a short summary of the results |
 
 ## Data
 

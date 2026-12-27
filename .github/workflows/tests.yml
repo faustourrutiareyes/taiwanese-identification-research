@@ -39,9 +39,10 @@ jobs:
           uv run python -m src.covariate_blocks
           uv run python -m src.robustness
           uv run python -m src.interactions
+          uv run python -m src.text_numbers
           git diff --exit-code -- docs/codebook.md output/logs \
             output/tables/descriptives.* output/tables/covariate_blocks.* output/tables/robustness.* \
-            output/tables/interactions.* output/tables/age_identity.*
+            output/tables/interactions.* output/tables/age_identity.* output/tables/text_numbers.*
 
       - name: Smoke-test the model comparison
         run: uv run python -m src.ml_models --fast

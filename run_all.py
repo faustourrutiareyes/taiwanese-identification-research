@@ -14,6 +14,7 @@ from src import (
     interactions,
     ml_models,
     robustness,
+    text_numbers,
 )
 
 
@@ -37,6 +38,8 @@ def main() -> None:
     interactions.main()
     print("\n== Step 6: model comparison and variable importance ==")
     ml_models.main(fast=fast)
+    print("\n== Step 7: figures quoted in the text of the paper ==")
+    text_numbers.main()
     print("\nDone. Tables are in output/tables/, figures in output/figures/.")
 
 

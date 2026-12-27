@@ -8,6 +8,7 @@ import pytest
 from src import build_sample as build_sample_module
 from src import recode
 from src.build_sample import build_sample, load_wave
+from tests.needs_data import needs_data
 
 
 @pytest.mark.parametrize(
@@ -73,6 +74,7 @@ def test_income_refusal_is_missing():
     assert math.isnan(recode.income_midpoint("拒答"))
 
 
+@needs_data
 def test_sample():
     sample, _ = build_sample()
     assert sample["age"].between(18, 100).all()
@@ -100,6 +102,7 @@ def test_vote_2012_rules(raw, expected):
     assert recode.apply_rules(pd.Series([raw]), recode.VOTE_2012_RULES, "No answer")[0] == expected
 
 
+@needs_data
 def test_2013_party_column_is_the_lean_question():
     """The column matches the published marginals of Q96, "which party do you lean toward?".
 
@@ -119,6 +122,7 @@ def test_2013_party_column_is_the_lean_question():
     assert {answer: int(counts[answer]) for answer in published_q96} == published_q96
 
 
+@needs_data
 def test_without_q95_the_2013_partisans_are_all_leaners(monkeypatch, tmp_path):
     monkeypatch.setattr(build_sample_module, "Q95_PATH", tmp_path / "absent.csv")
     sample, _ = build_sample()

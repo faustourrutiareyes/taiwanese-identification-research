@@ -7,15 +7,27 @@ import pytest
 from src import build_sample as build_sample_module
 from src.add_q95 import NAMED_PARTY, PUBLISHED_Q95, extract_q95
 from src.build_sample import build_sample, load_wave
+from tests.needs_data import needs_data
 
 
 @pytest.fixture(scope="module")
 def extract() -> pd.DataFrame:
-    return load_wave(2013)
+    """A made-up extract in which the published 749 respondents skipped Q96."""
+    answers = np.repeat(["跳答", "都沒有/都支持"], [749, 1952 - 749])
+    return pd.DataFrame(
+        {
+            "id": [str(number) for number in range(1, 1953)],
+            "political_party": np.random.default_rng(0).permutation(answers),
+        }
+    )
 
 
 @pytest.fixture(scope="module")
 def original(extract) -> pd.DataFrame:
+    return made_up_original(extract)
+
+
+def made_up_original(extract: pd.DataFrame) -> pd.DataFrame:
     """A file with the published Q95 counts and the extract's skip pattern."""
     skipped = extract["political_party"].eq("跳答").to_numpy()
     named = [code for code in PUBLISHED_Q95 if code in NAMED_PARTY]
@@ -27,9 +39,11 @@ def original(extract) -> pd.DataFrame:
     return pd.DataFrame({"ID": extract["id"].astype(float), "V95": codes})
 
 
-def test_q95_supporters_join_the_main_sample(original, extract, monkeypatch, tmp_path):
+@needs_data
+def test_q95_supporters_join_the_main_sample(monkeypatch, tmp_path):
+    extract = load_wave(2013)
     path = tmp_path / "q95.csv"
-    extract_q95(original, extract).to_csv(path, index=False)
+    extract_q95(made_up_original(extract), extract).to_csv(path, index=False)
     monkeypatch.setattr(build_sample_module, "Q95_PATH", path)
     sample, _ = build_sample()
     wave = sample[(sample["wave"] == 2013) & (sample["partisan"] == 1)]
@@ -37,6 +51,11 @@ def test_q95_supporters_join_the_main_sample(original, extract, monkeypatch, tmp
     assert supporters["dpp"].sum() == 361 + 53
     assert (supporters["dpp"] == 0).sum() == 361 + 77
     assert not (sample["party"] == "Named a party in Q95 (not in extract)").any()
+
+
+def test_a_fitting_file_is_accepted(original, extract):
+    q95 = extract_q95(original, extract)["q95"]
+    assert (q95 == "國民黨").sum() == (q95 == "民進黨").sum() == 361
 
 
 def test_wrong_counts_are_rejected(original, extract):

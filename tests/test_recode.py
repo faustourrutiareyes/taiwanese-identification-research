@@ -5,6 +5,7 @@ import math
 import pandas as pd
 import pytest
 
+from src import build_sample as build_sample_module
 from src import recode
 from src.build_sample import build_sample, load_wave
 
@@ -118,7 +119,8 @@ def test_2013_party_column_is_the_lean_question():
     assert {answer: int(counts[answer]) for answer in published_q96} == published_q96
 
 
-def test_leaners_are_exactly_the_2013_partisans():
+def test_without_q95_the_2013_partisans_are_all_leaners(monkeypatch, tmp_path):
+    monkeypatch.setattr(build_sample_module, "Q95_PATH", tmp_path / "absent.csv")
     sample, _ = build_sample()
     partisans = sample[sample["partisan"] == 1]
     assert (partisans["leaner"] == (partisans["wave"] == 2013)).all()

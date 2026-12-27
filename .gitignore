@@ -9,3 +9,8 @@ __pycache__/
 .pytest_cache/
 catboost_info/
 output/data/
+
+# Original survey answers from SRDA, not to be redistributed
+Data/2013_q95.csv
+*.dta
+*.sav

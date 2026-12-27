@@ -214,7 +214,7 @@ def write_tables(rows: list[tuple[str, list[str]]]) -> None:
         body=tex,
         notes=[
             "Sample is respondents to the 2012--2014 Taiwan Social Change Survey who",
-            "identify with or lean toward the DPP or KMT. The outcome is 1 for the DPP. Entries are average",
+            "support the DPP or KMT, or their camps. The outcome is 1 for the DPP. Entries are average",
             "marginal effects with heteroskedasticity-robust (HC1) standard errors in parentheses. For a",
             "category, the effect is the mean change in predicted probability from assigning everyone to it",
             "instead of the reference category. Income missing indicators are included. AUC is the mean",

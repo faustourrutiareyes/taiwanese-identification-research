@@ -1,4 +1,4 @@
-name: Tests and reproducibility
+name: Tests
 
 on:
   push:
@@ -28,18 +28,7 @@ jobs:
           uv run ruff check src tests run_all.py
           uv run ruff format --check src tests run_all.py
 
+      # The survey files cannot be published, so the checks on them are skipped here
+      # and run only where Data/ is present.
       - name: Unit tests
         run: uv run pytest -q
-
-      - name: Rebuild the deterministic tables and check they match the committed ones
-        run: |
-          uv run python -m src.build_sample
-          uv run python -m src.codebook
-          uv run python -m src.descriptives
-          uv run python -m src.covariate_blocks
-          uv run python -m src.robustness
-          git diff --exit-code -- docs/codebook.md output/logs \
-            output/tables/descriptives.* output/tables/covariate_blocks.* output/tables/robustness.*
-
-      - name: Smoke-test the model comparison
-        run: uv run python -m src.ml_models --fast

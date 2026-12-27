@@ -1,12 +1,21 @@
 """Reproduce every table and figure from the raw survey extracts.
 
-uv run python run_all.py          # full run, about two minutes on a laptop
+uv run python run_all.py          # full run, about four minutes on a laptop
 uv run python run_all.py --fast   # quick check with fewer tuning iterations
 """
 
 import argparse
 
-from src import build_sample, codebook, covariate_blocks, descriptives, ml_models, robustness
+from src import (
+    build_sample,
+    codebook,
+    covariate_blocks,
+    descriptives,
+    interactions,
+    ml_models,
+    robustness,
+    text_numbers,
+)
 
 
 def main() -> None:
@@ -23,10 +32,14 @@ def main() -> None:
     descriptives.main()
     print("\n== Step 3: nested covariate-block logits ==")
     covariate_blocks.main()
-    print("\n== Step 4: robustness by wave and without leaners ==")
+    print("\n== Step 4: robustness by wave and among leaners ==")
     robustness.main()
-    print("\n== Step 5: model comparison and variable importance ==")
+    print("\n== Step 5: interactions between class and identity ==")
+    interactions.main()
+    print("\n== Step 6: model comparison and variable importance ==")
     ml_models.main(fast=fast)
+    print("\n== Step 7: figures quoted in the text of the paper ==")
+    text_numbers.main()
     print("\nDone. Tables are in output/tables/, figures in output/figures/.")
 
 

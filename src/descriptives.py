@@ -104,15 +104,14 @@ def write_tables(table: pd.DataFrame) -> None:
     write_lines(TABLE_DIR / "descriptives.md", md)
     write_latex(
         TABLE_DIR / "descriptives.tex",
-        caption="Characteristics of DPP and KMT partisans, TSCS 2012--2014",
+        caption="Characteristics of DPP and KMT supporters, TSCS 2012--2014",
         label="tab:descriptives",
         n_columns=4,
         header=" & DPP & KMT & Difference & $p$-value \\\\ "
         f"& ($n={n_dpp:,}$) & ($n={n_kmt:,}$) & & \\\\",
         body=tex,
         notes=[
-            "Means, or shares for categories, among respondents who identify with or lean",
-            "toward each party. Income means exclude refusals and ``don't know''. $p$-values are from",
+            "Means, or shares for categories, among respondents who support each party. Income means exclude refusals and ``don't know''. $p$-values are from",
             "two-sided Welch $t$-tests of equal means.",
         ],
         notes_width=0.9,

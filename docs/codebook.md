@@ -14,8 +14,8 @@ first match wins, so these tables are the complete record of how answers were co
   ("2-3萬元以下" = 2.5; "1萬元以下" = 0.5; open top brackets = 1.25 times the floor;
   no job or no income = 0). Refusals and "don't know" are set to 0 in the models and flagged by
   `income_personal_missing` / `income_household_missing`.
-- `leaner`: 1 for DPP and KMT partisans in 2013, whose party comes from the follow-up question
-  (Q96, which party do you lean toward) instead of the support question.
+- `leaner`: 1 for partisans whose side is known only from the 2013 follow-up question (Q96, which
+  party do you lean toward). They are used in the robustness checks, not in the main sample.
 
 ## `party`: Party identification (outcome: DPP = 1, KMT = 0, others excluded)
 
@@ -23,7 +23,8 @@ Source column: `political_party`
 
 The question differs by wave. 2012 (F11) and 2014 (h5) ask which party the respondent supports.
 2013 (Q96) asks which party the respondent leans toward, and was skipped (跳答) by the 749 who
-had already named a party in Q95. The extract does not include Q95.
+had already named a party in Q95. The extract does not include Q95, so 2013 partisans are leaners
+and stay out of the main sample until `src/add_q95.py` adds it from the original file.
 
 | Raw answer | Recoded | 2012 | 2013 | 2014 |
 | --- | --- | ---: | ---: | ---: |

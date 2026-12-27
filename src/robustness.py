@@ -1,12 +1,12 @@
-"""Step 4: does the identity result hold wave by wave and without leaners?
+"""Step 4: does the identity result hold wave by wave and among party leaners?
 
 Re-estimates model (3) of covariate_blocks.py (socioeconomic controls,
-national identity and independence stance) separately for each survey wave,
-and on 2012 and 2014 together. The last sample matters because the 2013
-extract holds a different party question: it records only which way people
-lean, and leaves out everyone who had already named a party (see PARTY_RULES
-in recode.py). For each sample it reports the main average marginal effects
-and the cross-validated AUC of the socioeconomic-only model and of model (3).
+national identity and independence stance) separately for each survey wave of
+the main sample, for the 2013 leaners, and for everyone together. The leaners
+are kept apart because they were asked a different question: which way they
+lean, after naming no specific party (see PARTY_RULES in recode.py). For each
+sample it reports the main average marginal effects and the cross-validated
+AUC of the socioeconomic-only model and of model (3).
 
 Outputs: output/tables/robustness.{tex,md}
 
@@ -49,10 +49,12 @@ ROWS = [
 
 def samples(data: pd.DataFrame) -> dict[str, tuple[pd.DataFrame, bool]]:
     """Name -> (sample, whether wave dummies apply)."""
-    out = {"Pooled (baseline)": (data, True)}
-    for wave in sorted(data["wave"].unique()):
-        out[str(wave)] = (data[data["wave"] == wave].reset_index(drop=True), False)
-    out["Excluding 2013"] = (data[data["leaner"] == 0].reset_index(drop=True), True)
+    supporters = data[data["leaner"] == 0].reset_index(drop=True)
+    out = {"Main sample": (supporters, True)}
+    for wave in sorted(supporters["wave"].unique()):
+        out[str(wave)] = (supporters[supporters["wave"] == wave].reset_index(drop=True), False)
+    out["2013 leaners"] = (data[data["leaner"] == 1].reset_index(drop=True), False)
+    out["Supporters and leaners"] = (data, True)
     return out
 
 
@@ -132,7 +134,7 @@ def write_tables(table: pd.DataFrame) -> None:
     write_lines(TABLE_DIR / "robustness.md", [*md, "", *dropped])
     write_latex(
         TABLE_DIR / "robustness.tex",
-        caption="Robustness of model (3): by survey wave and excluding party leaners",
+        caption="Robustness of model (3): by survey wave and among party leaners",
         label="tab:robustness",
         n_columns=len(names),
         header=" & " + " & ".join(names) + " \\\\",
@@ -141,8 +143,8 @@ def write_tables(table: pd.DataFrame) -> None:
             "Average marginal effects on the probability of DPP (versus KMT)",
             "identification from model (3), with HC1 standard errors in parentheses. All columns control for",
             "age, sex, education, marital status and income; pooled columns add wave fixed effects.",
-            "The 2013 extract records only which party respondents lean toward and omits those who had",
-            "already named one, so the last column excludes that wave.",
+            "The main sample holds respondents who named a side in the support question. Leaners named one",
+            "only when asked which way they lean.",
             "$^{*}p<0.1$, $^{**}p<0.05$, $^{***}p<0.01$.",
             *dropped,
         ],
@@ -151,7 +153,7 @@ def write_tables(table: pd.DataFrame) -> None:
 
 def main() -> pd.DataFrame:
     ensure_output_dirs()
-    table = estimate(load_partisans())
+    table = estimate(load_partisans(include_leaners=True))
     write_tables(table)
     print(table.to_string())
     return table

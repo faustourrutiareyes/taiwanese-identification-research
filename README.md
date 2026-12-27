@@ -42,6 +42,7 @@ Each step can also be run on its own, for example `uv run python -m src.covariat
 | `src/robustness.py` | Step 4: model (3) re-estimated for each wave, for the 2013 leaners, and for everyone together |
 | `src/interactions.py` | Step 5: tests whether income, education, sex and age matter differently for Taiwanese identifiers |
 | `src/ml_models.py` | Step 6: logit versus tuned tree ensembles on a held-out test set, with and without past vote, plus grouped permutation importance |
+| `src/text_numbers.py` | Step 7: group shares and other figures quoted in the text of the paper |
 | `src/add_q95.py` | Optional: adds the 2013 support question (Q95) from the original survey file |
 | `src/marginal_effects.py` | Average marginal effects that move all categories of a question together, with delta-method standard errors |
 | `src/tables.py` | Shared LaTeX and Markdown table writers |
@@ -49,7 +50,7 @@ Each step can also be run on its own, for example `uv run python -m src.covariat
 | `run_all.py` | Runs every step in order |
 | `tests/` | Unit tests for the recoding rules and the marginal effects, and checks on the constructed sample |
 | `Data/` | Survey extracts for 2012, 2013 and 2014 (converted from Stata to CSV) |
-| `output/tables/` | Markdown and LaTeX tables: `descriptives`, `covariate_blocks` (main table), `robustness`, `interactions`, `model_comparison`, plus `age_identity.md` and `permutation_importance.csv` |
+| `output/tables/` | Markdown and LaTeX tables: `descriptives`, `covariate_blocks` (main table), `robustness`, `interactions`, `model_comparison`, plus `age_identity.md`, `text_numbers.md` and `permutation_importance.csv` |
 | `output/figures/` | `roc_covariate_blocks.png`, `permutation_importance_without_vote.png`, `permutation_importance_with_vote.png` |
 | `output/logs/` | `sample_construction.md`: respondents kept at each step, by wave |
 | `notebooks/` | The original exploratory notebook and a PDF of it, kept for the record (its rendered version is [online](https://faustourrutiareyes.github.io/taiwanese-identification-research/) via `index.html`) |

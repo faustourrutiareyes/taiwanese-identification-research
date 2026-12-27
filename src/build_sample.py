@@ -26,7 +26,13 @@ from src.config import (
 
 
 def load_wave(year: int) -> pd.DataFrame:
-    frame = pd.read_csv(DATA_DIR / f"{year}_cleaned.csv", dtype=str)
+    path = DATA_DIR / f"{year}_cleaned.csv"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} is missing. The survey files are not in the repository, because the archive "
+            "does not allow members to pass them on. See the Data section of README.md."
+        )
+    frame = pd.read_csv(path, dtype=str)
     frame["wave"] = year
     return frame
 

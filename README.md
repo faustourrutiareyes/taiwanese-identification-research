@@ -19,7 +19,7 @@ Full tables: [descriptive statistics](output/tables/descriptives.md), [nested lo
 
 ## Reproducing the results
 
-The code needs Python 3.14 and [uv](https://docs.astral.sh/uv/). From the repository root:
+The survey files are not in this repository, because the archive does not allow members to pass them on. With the three files in `Data/` (see [Data](#data)), Python 3.14 and [uv](https://docs.astral.sh/uv/), run from the repository root:
 
 ```bash
 uv sync                          # create the environment from uv.lock
@@ -28,7 +28,7 @@ uv run python run_all.py --fast  # quicker check with fewer tuning iterations
 uv run pytest                    # tests for the recoding rules and the sample
 ```
 
-Each step can also be run on its own, for example `uv run python -m src.covariate_blocks`. All randomness (CV folds, train/test split, hyperparameter search) is seeded in `src/config.py`. On every push, GitHub Actions runs the linter and tests, rebuilds the regression tables and the codebook from the raw data, and fails if they differ from the committed versions.
+Each step can also be run on its own, for example `uv run python -m src.covariate_blocks`. All randomness (CV folds, train/test split, hyperparameter search) is seeded in `src/config.py`. GitHub Actions runs the linter and the tests that do not need the survey files. The checks on the survey files run where `Data/` is present.
 
 ## Repository layout
 
@@ -49,7 +49,7 @@ Each step can also be run on its own, for example `uv run python -m src.covariat
 | `src/config.py` | Paths, seeds and constants |
 | `run_all.py` | Runs every step in order |
 | `tests/` | Unit tests for the recoding rules and the marginal effects, and checks on the constructed sample |
-| `Data/` | Survey extracts for 2012, 2013 and 2014 (converted from Stata to CSV) |
+| `Data/` | Not in the repository: put `2012_cleaned.csv`, `2013_cleaned.csv` and `2014_cleaned.csv` here to run the code |
 | `output/tables/` | Markdown and LaTeX tables: `descriptives`, `covariate_blocks` (main table), `robustness`, `interactions`, `model_comparison`, plus `age_identity.md`, `text_numbers.md` and `permutation_importance.csv` |
 | `output/figures/` | `roc_covariate_blocks.png`, `permutation_importance_without_vote.png`, `permutation_importance_with_vote.png` |
 | `output/logs/` | `sample_construction.md`: respondents kept at each step, by wave |
@@ -63,7 +63,7 @@ The data come from three questionnaires of the Taiwan Social Change Survey (TSCS
 - 2013, National Identity: Fu, Yang-chih (2016), C00224_2, https://doi.org/10.6141/TW-SRDA-C00224_2-1
 - 2014, Citizenship: Fu, Yang-chih (2015), C00310_1, https://doi.org/10.6141/TW-SRDA-C00310_1-1
 
- The original Stata files were converted to CSV by a classmate; everything else in this repository is my own work.
+SRDA gives the files to its [members](https://srda.sinica.edu.tw/user/registration), who agree not to share them. The code reads CSV versions with the variables used here renamed, and the column names each step expects are in `src/build_sample.py` and `docs/codebook.md`. A classmate converted the original Stata files to CSV; everything else in this repository is my own work.
 
 ## Coding decisions worth knowing
 

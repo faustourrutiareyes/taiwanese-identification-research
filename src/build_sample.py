@@ -63,11 +63,12 @@ def harmonize(raw: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame(index=raw.index)
     out["respondent_id"] = raw["id"]
     out["wave"] = raw["wave"]
-    # Sampling unit (numbered within each wave) and selection weight, for design_checks.py.
-    if "psu" in raw:
-        out["psu"] = (raw["wave"].astype(str) + "-" + raw["psu"]).where(raw["psu"].notna())
+    # Township and selection weight, for design_checks.py. Townships are the first stage of the
+    # survey's sampling. The psu column restarts in every stratum, so the postal code names them.
+    if "zip" in raw:
+        out["township"] = raw["wave"].astype(str) + "-" + raw["zip"].fillna("unknown")
     else:
-        out["psu"] = None
+        out["township"] = None
     out["weight"] = pd.to_numeric(raw["wsel"], errors="coerce") if "wsel" in raw else float("nan")
 
     # Birth year is recorded in the ROC calendar (e.g. 75 = 1986).

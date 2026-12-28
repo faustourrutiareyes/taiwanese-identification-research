@@ -1,12 +1,12 @@
 """Step 8: how sure are we of the main results, given how the survey was drawn?
 
-The survey samples people within primary sampling units (townships), so
+The survey first samples townships and then people within them, so
 neighbors can resemble each other and the HC1 standard errors of the main table
 could be too small. This step recomputes the effect of Taiwanese identity with
-standard errors clustered by sampling unit, with and without the survey's
+standard errors clustered by township, with and without the survey's
 selection weight. It also gives a 95% interval for how much each group of
 variables adds to the out-of-sample AUC, from a bootstrap that redraws whole
-sampling units and keeps the cross-validated predictions fixed.
+townships and keeps the cross-validated predictions fixed.
 
 Output: output/tables/design_checks.md
 
@@ -54,7 +54,9 @@ def clustered_effect(
     beta = weighted_logit(X, y, weights)
     p = expit(X @ beta)
     bread = np.linalg.inv((X * (weights * p * (1 - p))[:, None]).T @ X)
-    scores = pd.DataFrame(X * (weights * (y - p))[:, None]).groupby(data["psu"].to_numpy()).sum()
+    scores = (
+        pd.DataFrame(X * (weights * (y - p))[:, None]).groupby(data["township"].to_numpy()).sum()
+    )
     groups, n, k = len(scores), *X.shape
     correction = groups / (groups - 1) * (n - 1) / (n - k)
     covariance = correction * bread @ (scores.T.to_numpy() @ scores.to_numpy()) @ bread
@@ -89,7 +91,7 @@ def auc_gains(data: pd.DataFrame) -> pd.DataFrame:
         "Model (4) minus model (3): adding the 2012 vote": ("4", "3"),
     }
     y = data["dpp"].to_numpy()
-    members = list(data.groupby("psu").indices.values())
+    members = list(data.groupby("township").indices.values())
     rng = np.random.default_rng(SEED)
     draws = {name: [] for name in models}
     for _ in range(N_BOOTSTRAP):
@@ -113,9 +115,9 @@ def main() -> None:
     ensure_output_dirs()
     data = load_partisans()
     path = TABLE_DIR / "design_checks.md"
-    if data["psu"].isna().any():
-        write_lines(path, ["The extracts do not hold the sampling unit of every respondent."])
-        print("Skipped: no sampling units in the extracts.")
+    if data["township"].isna().any():
+        write_lines(path, ["The extracts do not hold the township of the respondents."])
+        print("Skipped: no townships in the extracts.")
         return
 
     lines = markdown_header(["Effect", "Std. error", "95% CI"], corner="Taiwanese vs. both")
@@ -144,7 +146,7 @@ def main() -> None:
         lines.append(markdown_row(label, [f"{row['gain']:.3f}", interval]))
     lines += [
         "",
-        f"{data['psu'].nunique():,} sampling units (counted separately in each wave). Gains compare",
+        f"{data['psu'].nunique():,} townships (counted separately in each wave). Gains compare",
         "the pooled out-of-fold predictions, so they can differ slightly from the gaps between the",
         "fold averages in the main table.",
     ]

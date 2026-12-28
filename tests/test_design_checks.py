@@ -14,18 +14,18 @@ def test_clustered_effect_matches_statsmodels():
     n = 1500
     data = pd.DataFrame(
         {
-            "psu": rng.integers(0, 60, n),
+            "township": rng.integers(0, 60, n),
             "identity": rng.choice(["Both", "Chinese", "Taiwanese"], n),
             "age_decades": rng.uniform(2, 8, n),
         }
     )
-    shock = rng.normal(0, 0.7, 60)[data["psu"]]
+    shock = rng.normal(0, 0.7, 60)[data["township"]]
     index = (data["identity"] == "Taiwanese") * 1.5 - 0.2 * data["age_decades"] + shock
     data["dpp"] = (rng.uniform(size=n) < 1 / (1 + np.exp(-index))).astype(int)
     terms = ["C(identity, Treatment('Both'))", "age_decades"]
 
     fit = smf.logit("dpp ~ " + " + ".join(terms), data).fit(
-        disp=False, cov_type="cluster", cov_kwds={"groups": data["psu"]}
+        disp=False, cov_type="cluster", cov_kwds={"groups": data["township"]}
     )
     expected = average_marginal_effects(fit).loc[TAIWANESE]
     effect, se = clustered_effect(data, terms, np.ones(n))

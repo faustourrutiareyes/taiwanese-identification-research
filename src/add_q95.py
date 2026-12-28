@@ -51,25 +51,48 @@ PUBLISHED_Q95 = {1: 361, 2: 361, 3: 12, 4: 3, 5: 4, 7: 8, 8: 77, 9: 53, 10: 20, 
 NAMED_PARTY = range(1, 8)
 
 
+def as_ids(column: pd.Series) -> pd.Series:
+    """Whole numbers as text, the way the extract stores respondent ids."""
+    numbers = pd.to_numeric(column, errors="coerce")
+    if numbers.isna().any() or (numbers % 1 != 0).any():
+        return pd.Series(dtype=str)
+    return numbers.astype("int64").astype(str)
+
+
+def find_q95(original: pd.DataFrame) -> pd.Series:
+    """The Q95 answer codes: the one column whose counts match the published table.
+
+    The search goes by content because the archive's variable names are not
+    documented outside the file. Errors name columns and never show answers.
+    """
+    matches = []
+    for name in original.columns:
+        codes = pd.to_numeric(original[name], errors="coerce")
+        counts = codes.value_counts()
+        if all(counts.get(code, 0) == expected for code, expected in PUBLISHED_Q95.items()):
+            matches.append((name, codes))
+    if len(matches) != 1:
+        raise ValueError(
+            f"{len(matches)} of {original.shape[1]} columns match the published table of Q95 "
+            f"{[name for name, _ in matches]}, expected one. Is this the 2013 National Identity "
+            f"file? Columns named like Q95: {[c for c in original.columns if '95' in c]}"
+        )
+    return matches[0][1]
+
+
+def find_ids(original: pd.DataFrame, expected: set[str]) -> pd.Series:
+    """The respondent ids: the column that holds exactly the extract's ids, once each."""
+    for name in original.columns:
+        ids = as_ids(original[name])
+        if ids.is_unique and set(ids) == expected:
+            return ids
+    raise ValueError("Respondent ids do not match the 2013 extract")
+
+
 def extract_q95(original: pd.DataFrame, extract: pd.DataFrame) -> pd.DataFrame:
     """Return id and Q95 answer, or raise ValueError if the file does not fit the extract."""
-    original = original.rename(columns=str.lower)
-    if missing := {"id", "v95"} - set(original.columns):
-        raise ValueError(f"Not the 2013 National Identity file: no column {sorted(missing)}")
-
-    codes = pd.to_numeric(original["v95"], errors="coerce")
-    counts = codes.value_counts()
-    wrong = {
-        ANSWERS[code]: (int(counts.get(code, 0)), expected)
-        for code, expected in PUBLISHED_Q95.items()
-        if counts.get(code, 0) != expected
-    }
-    if wrong:
-        raise ValueError(f"Q95 counts differ from the published table (found, expected): {wrong}")
-
-    ids = pd.to_numeric(original["id"]).astype("int64").astype(str)
-    if ids.duplicated().any() or set(ids) != set(extract["id"]):
-        raise ValueError("Respondent ids do not match the 2013 extract")
+    codes = find_q95(original)
+    ids = find_ids(original, set(extract["id"]))
 
     # The skip pattern links the two questions person by person, so it checks the match on id.
     skipped = extract.set_index("id")["political_party"].eq("跳答")

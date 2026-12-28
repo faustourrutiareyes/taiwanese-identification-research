@@ -63,6 +63,12 @@ def harmonize(raw: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame(index=raw.index)
     out["respondent_id"] = raw["id"]
     out["wave"] = raw["wave"]
+    # Sampling unit (numbered within each wave) and selection weight, for design_checks.py.
+    if "psu" in raw:
+        out["psu"] = (raw["wave"].astype(str) + "-" + raw["psu"]).where(raw["psu"].notna())
+    else:
+        out["psu"] = None
+    out["weight"] = pd.to_numeric(raw["wsel"], errors="coerce") if "wsel" in raw else float("nan")
 
     # Birth year is recorded in the ROC calendar (e.g. 75 = 1986).
     birth_year_roc = pd.to_numeric(raw["birth_year"], errors="coerce")

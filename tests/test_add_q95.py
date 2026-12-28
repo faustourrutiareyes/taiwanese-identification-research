@@ -68,3 +68,13 @@ def test_misaligned_respondents_are_rejected(original, extract):
     shuffled = original.assign(V95=original["V95"].to_numpy()[::-1])
     with pytest.raises(ValueError, match="skipped Q96"):
         extract_q95(shuffled, extract)
+
+
+def test_columns_are_found_whatever_their_names(original, extract):
+    renamed = original.rename(columns={"ID": "serial", "V95": "f12"}).assign(other="text")
+    pd.testing.assert_frame_equal(extract_q95(renamed, extract), extract_q95(original, extract))
+
+
+def test_other_respondents_are_rejected(original, extract):
+    with pytest.raises(ValueError, match="ids do not match"):
+        extract_q95(original.assign(ID=original["ID"] + 1), extract)

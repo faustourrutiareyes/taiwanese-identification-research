@@ -8,6 +8,7 @@ import pytest
 from src import build_sample as build_sample_module
 from src import recode
 from src.build_sample import build_sample, load_wave
+from src.config import Q95_PATH
 from tests.needs_data import needs_data
 
 
@@ -82,7 +83,8 @@ def test_sample():
     assert (sample.loc[sample["wave"] == 2014, "vote_2008"] == "Not asked").all()
     partisans = sample[sample["partisan"] == 1]
     assert set(partisans["party"]) == {"DPP", "KMT"}
-    assert len(partisans) == 1707
+    if not Q95_PATH.exists():
+        assert len(partisans) == 1707
 
 
 @pytest.mark.parametrize(

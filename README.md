@@ -43,6 +43,7 @@ Each step can also be run on its own, for example `uv run python -m src.covariat
 | `src/interactions.py` | Step 5: tests whether income, education, sex and age matter differently for Taiwanese identifiers |
 | `src/ml_models.py` | Step 6: logit versus tuned tree ensembles on a held-out test set, with and without past vote, plus grouped permutation importance |
 | `src/text_numbers.py` | Step 7: group shares and other figures quoted in the text of the paper |
+| `src/design_checks.py` | Step 8: standard errors clustered by sampling unit, the survey's selection weight, and intervals for the AUC gains |
 | `src/add_q95.py` | Optional: adds the 2013 support question (Q95) from the original survey file |
 | `src/marginal_effects.py` | Average marginal effects that move all categories of a question together, with delta-method standard errors |
 | `src/tables.py` | Shared LaTeX and Markdown table writers |

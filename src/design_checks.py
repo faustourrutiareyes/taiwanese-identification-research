@@ -140,13 +140,15 @@ def main() -> None:
     if "Clustered, with the selection weight" not in specifications:
         lines += ["", "The selection weight is missing for some respondents, so it is not used."]
 
+    counts = data.groupby("wave")["township"].nunique()
+    by_wave = ", ".join(f"{count} in {wave}" for wave, count in counts.items())
     lines += ["", *markdown_header(["Gain", "95% CI"], corner="Out-of-sample AUC")]
     for label, row in auc_gains(data).iterrows():
         interval = f"[{row['low']:.3f}, {row['high']:.3f}]"
         lines.append(markdown_row(label, [f"{row['gain']:.3f}", interval]))
     lines += [
         "",
-        f"{data['psu'].nunique():,} townships (counted separately in each wave). Gains compare",
+        f"Townships by wave: {by_wave}. Gains compare",
         "the pooled out-of-fold predictions, so they can differ slightly from the gaps between the",
         "fold averages in the main table.",
     ]

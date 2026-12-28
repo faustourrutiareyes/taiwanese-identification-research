@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Identity versus Class in the Taiwanese Electorate</title>
-<meta name="description" content="Does national identity or socioeconomic position better explain party support in Taiwan? Results from 1,400 DPP and KMT supporters surveyed in 2012 and 2014.">
+<meta name="description" content="Does national identity or socioeconomic position better explain party support in Taiwan? Results from 2,251 DPP and KMT supporters surveyed in 2012, 2013 and 2014.">
 <style>
   :root { color-scheme: light; --ink: #1d2523; --soft: #56625e; --line: #d5dcd8; --accent: #0b5d57; --paper: #fbfcfa; }
   * { box-sizing: border-box; }
@@ -38,7 +38,7 @@
 
 <p class="lede">Knowing how much a Taiwanese voter earns and how long they studied says little about which of the two main parties they support. Asking whether they feel Taiwanese, Chinese, or both says far more.</p>
 
-<p>This project uses the Taiwan Social Change Survey to compare two explanations of party support, socioeconomic position and national identity, among 1,400 supporters of the DPP and the KMT interviewed in 2012 and 2014.</p>
+<p>This project uses the Taiwan Social Change Survey to compare two explanations of party support, socioeconomic position and national identity, among 2,251 supporters of the DPP and the KMT interviewed in 2012, 2013 and 2014.</p>
 
 <h2>Identity separates the two parties, class barely does</h2>
 <p>We start from a model with only socioeconomic and demographic variables and add one block at a time. The AUC measures how well each model tells a DPP supporter from a KMT supporter it has not seen before, where 0.5 is a coin toss and 1 is a perfect prediction.</p>
@@ -46,12 +46,12 @@
 <caption>Four nested logit models of DPP versus KMT support</caption>
 <thead><tr><th scope="col">Variables in the model</th><th scope="col">Pseudo R²</th><th scope="col">AUC</th></tr></thead>
 <tbody>
-<tr><th scope="row">(1) Socioeconomic and demographic</th><td>0.048</td><td>0.625</td></tr>
-<tr><th scope="row">(2) + National identity</th><td>0.201</td><td>0.763</td></tr>
-<tr><th scope="row">(3) + Stance on independence</th><td>0.261</td><td>0.813</td></tr>
-<tr><th scope="row">(4) + 2012 presidential vote</th><td>0.765</td><td>0.976</td></tr>
+<tr><th scope="row">(1) Socioeconomic and demographic</th><td>0.040</td><td>0.621</td></tr>
+<tr><th scope="row">(2) + National identity</th><td>0.189</td><td>0.755</td></tr>
+<tr><th scope="row">(3) + Stance on independence</th><td>0.256</td><td>0.814</td></tr>
+<tr><th scope="row">(4) + 2012 presidential vote</th><td>0.744</td><td>0.974</td></tr>
 </tbody></table></div>
-<p class="note">N = 1,400. McFadden pseudo R². The AUC is out of sample, from 5-fold cross-validation.</p>
+<p class="note">N = 2,251. McFadden pseudo R². The AUC is out of sample, from 5-fold cross-validation.</p>
 <p>With class and demographics held fixed, a person who identifies as Taiwanese is 45 percentage points more likely to support the DPP than a person who identifies as both Taiwanese and Chinese. The last model does best, which is not surprising since a past vote already sums up earlier partisanship.</p>
 <figure>
 <img src="output/figures/roc_covariate_blocks.png" width="1200" height="1100" alt="ROC curves of the four models. The socioeconomic curve stays close to the diagonal, and each added block moves the curve further from it.">
@@ -59,22 +59,23 @@
 </figure>
 
 <h2>The gap holds in each survey</h2>
-<p>The gap shrinks once the stance on independence enters the model, yet it stays large in both years. As well, it appears among the 2013 respondents who only lean toward a party, although it is smaller there.</p>
+<p>The gap shrinks once the stance on independence enters the model, yet it stays large in all three years. As well, it appears among the 2013 respondents who only lean toward a party, although it is smaller there.</p>
 <div class="scroll"><table>
 <caption>Gap in DPP support, Taiwanese versus both, model (3)</caption>
 <thead><tr><th scope="col">Sample</th><th scope="col">Points</th><th scope="col">Std. error</th><th scope="col">N</th></tr></thead>
 <tbody>
-<tr><th scope="row">2012 and 2014</th><td>35.9</td><td>2.8</td><td>1,400</td></tr>
+<tr><th scope="row">2012 to 2014</th><td>34.7</td><td>2.3</td><td>2,251</td></tr>
 <tr><th scope="row">2012</th><td>38.6</td><td>3.7</td><td>779</td></tr>
+<tr><th scope="row">2013</th><td>32.5</td><td>4.1</td><td>851</td></tr>
 <tr><th scope="row">2014</th><td>32.6</td><td>4.1</td><td>621</td></tr>
-<tr><th scope="row">2013, leaners only</th><td>21.8</td><td>6.3</td><td>298</td></tr>
+<tr><th scope="row">2013, leaners only</th><td>20.5</td><td>7.1</td><td>247</td></tr>
 </tbody></table></div>
 
 <h2>More flexible models do not change the picture</h2>
-<p>Random forest, gradient boosting, XGBoost and CatBoost do not clearly beat a simple logit with the same variables. On respondents held out for testing, the logit reaches an AUC of 0.831 with the variables of model (3), and none of the four improves on it by more than 0.02.</p>
+<p>Random forest, gradient boosting, XGBoost and CatBoost do not clearly beat a simple logit with the same variables. On respondents held out for testing, the logit reaches an AUC of 0.806 with the variables of model (3), and none of the four improves on it by more than 0.02.</p>
 
 <h2>What these results cannot say</h2>
-<p>The models describe and predict, yet they do not identify causal effects. The sample also stops in 2014, so it says nothing about later shifts such as the DPP victory of 2016. The 2013 survey enters only as a check, because the file used here holds the question on which party people lean toward and not the one on which party they support.</p>
+<p>The models describe and predict, yet they do not identify causal effects. The sample also stops in 2014, so it says nothing about later shifts such as the DPP victory of 2016.</p>
 
 <h2>Read more</h2>
 <ul>

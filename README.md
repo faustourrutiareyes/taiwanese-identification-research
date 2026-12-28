@@ -2,20 +2,20 @@
 
 [![Tests and reproducibility](https://github.com/faustourrutiareyes/taiwanese-identification-research/actions/workflows/tests.yml/badge.svg)](https://github.com/faustourrutiareyes/taiwanese-identification-research/actions/workflows/tests.yml)
 
-Does national self-identification or socioeconomic position better explain which of Taiwan's two main parties a voter supports? Using the Taiwan Social Change Survey, this project compares nested models of DPP versus KMT support among 1,400 partisans interviewed in 2012 and 2014, with 2013 party leaners as a robustness check.
+Does national self-identification or socioeconomic position better explain which of Taiwan's two main parties a voter supports? Using the Taiwan Social Change Survey, this project compares nested models of DPP versus KMT support among 2,251 supporters of the two parties interviewed in 2012, 2013 and 2014.
 
-**Main result.** Socioeconomic and demographic variables barely separate DPP from KMT supporters (out-of-sample AUC 0.62). Adding national identity raises the AUC to 0.76, and adding the respondent's stance on independence raises it to 0.81. Identifying as "Taiwanese" rather than "both Taiwanese and Chinese" is associated with a 45 percentage point higher probability of DPP support, holding class and demographics fixed. The identity gap holds in each survey wave (39 points in 2012 and 33 in 2014 in model 3) and, more weakly, among people who only lean toward a party (22 points). Flexible machine learning models (random forest, gradient boosting, XGBoost, CatBoost) do not clearly beat a logit with the same covariates, with or without past vote. Income and education play the same small role whichever way people identify; age is the exception, since older people who feel both Taiwanese and Chinese support the KMT more than younger ones do.
+**Main result.** Socioeconomic and demographic variables barely separate DPP from KMT supporters (out-of-sample AUC 0.62). Adding national identity raises the AUC to 0.755, and adding the respondent's stance on independence raises it to 0.81. Identifying as "Taiwanese" rather than "both Taiwanese and Chinese" is associated with a 45 percentage point higher probability of DPP support, holding class and demographics fixed. The identity gap holds in each survey wave (39 points in 2012, 33 in 2013 and 33 in 2014 in model 3) and, more weakly, among people who only lean toward a party (21 points). Flexible machine learning models (random forest, gradient boosting, XGBoost, CatBoost) do not clearly beat a logit with the same covariates, with or without past vote. The results also hold with standard errors clustered by township and with the survey's selection weights. Income and education play the same small role whichever way people identify; age is the exception, since older people who feel both Taiwanese and Chinese support the KMT more than younger ones do.
 
 | Covariates | McFadden pseudo R² | Out-of-sample AUC (5-fold CV) |
 | --- | ---: | ---: |
-| (1) Socioeconomic and demographic | 0.048 | 0.625 |
-| (2) + National identity | 0.201 | 0.763 |
-| (3) + Independence stance | 0.261 | 0.813 |
-| (4) + 2012 presidential vote | 0.765 | 0.976 |
+| (1) Socioeconomic and demographic | 0.040 | 0.621 |
+| (2) + National identity | 0.189 | 0.755 |
+| (3) + Independence stance | 0.256 | 0.814 |
+| (4) + 2012 presidential vote | 0.744 | 0.974 |
 
 ![Out-of-fold ROC curves by covariate block](output/figures/roc_covariate_blocks.png)
 
-Full tables: [descriptive statistics](output/tables/descriptives.md), [nested logits with marginal effects](output/tables/covariate_blocks.md), [robustness by wave](output/tables/robustness.md), [model comparison](output/tables/model_comparison.md). LaTeX versions sit next to each.
+Full tables: [descriptive statistics](output/tables/descriptives.md), [nested logits with marginal effects](output/tables/covariate_blocks.md), [robustness by wave](output/tables/robustness.md), [clustered errors, weights and AUC intervals](output/tables/design_checks.md), [model comparison](output/tables/model_comparison.md). LaTeX versions sit next to each.
 
 ## Reproducing the results
 
@@ -72,19 +72,19 @@ SRDA gives the files to its [members](https://srda.sinica.edu.tw/user/registrati
 The [codebook](docs/codebook.md) lists every raw answer and the category it was coded to. The decisions that matter most:
 
 - **Outcome.** Respondents who support the DPP (民進黨) or its camp (泛綠) are coded 1 and those who support the KMT (國民黨) or its camp (泛藍) are coded 0. Everyone else (no party, small parties, refusals) is outside the estimation sample.
-- **The 2013 party question is different.** The 2012 and 2014 columns hold the question on which party the respondent supports. The 2013 column holds only the follow-up, which party the respondent leans toward (Q96; its counts match the [published table](https://www2.ios.sinica.edu.tw/sc/cht/download-tscs13.pdf) exactly). The 749 respondents who had already named a party in Q95 skipped it, so the wave's firmest partisans are missing. The main sample therefore uses 2012 and 2014, and the 2013 leaners appear only in the robustness table.
-- **Adding Q95.** SRDA members can download the [original 2013 file](https://srda.sinica.edu.tw/search/metadata/detail/C00224_2) in Stata format. `uv run python -m src.add_q95 path/to/file.dta` checks it against the published counts and the skip pattern, and the next `run_all.py` adds the 2013 supporters to the main sample. The archive does not allow members to pass its data on, so the added file stays out of git.
+- **The 2013 party question is different.** The 2012 and 2014 columns hold the question on which party the respondent supports. The 2013 column holds only the follow-up, which party the respondent leans toward (Q96; its counts match the [published table](https://www2.ios.sinica.edu.tw/sc/cht/download-tscs13.pdf) exactly). The 749 respondents who had already named a party in Q95 skipped it, so on its own it leaves out the wave's firmest partisans. The results here use Q95, added from the original file (next point). People who named no side in Q95 and only lean toward one in Q96 appear in the robustness table and not in the main sample.
+- **Adding Q95.** SRDA members can download the [original 2013 file](https://srda.sinica.edu.tw/search/metadata/detail/C00224_2) in Stata format. `uv run python -m src.add_q95 path/to/file.dta` checks it against the published counts and the skip pattern, and `run_all.py` then adds the 2013 supporters to the main sample. The archive does not allow members to pass its data on, so the added file stays out of git. Without this step the code still runs, but the main sample falls to the 1,400 supporters of 2012 and 2014 and the numbers differ from the ones shown here.
 - **Independence stance.** The six-point independence/unification scale is collapsed to direction: independence (now or eventually), unification (now or eventually), and status quo (indefinitely, or "decide later", an option only 2014 offers).
 - **2012 vote non-answers.** "Forgot whether I voted" and "refused to say whether I voted" contain the Chinese words for "did not vote", so they are matched first and coded as no answer.
 - **2008 presidential vote is not used.** In 2014 the variable that holds the 2008 vote in other waves records whether the respondent took a referendum ballot instead, so it cannot be compared across waves. The 2012 vote is asked consistently and is used instead.
 - **Religion is not used.** It was not asked in 2013 (99.8% missing).
-- **Income.** Bracketed monthly income is converted to bracket midpoints in NT$10,000, with an indicator for refusals and "don't know" (20% of the main sample for household income).
-- **Weights.** Estimates are unweighted.
+- **Income.** Bracketed monthly income is converted to bracket midpoints in NT$10,000, with an indicator for refusals and "don't know" (21% of the main sample for household income).
+- **Weights and clusters.** The main estimates are unweighted, with heteroskedasticity-robust standard errors. `output/tables/design_checks.md` repeats them with standard errors clustered by township and with the survey's selection weight (`wsel`).
 - **Marginal effects.** The effect of a category compares everyone assigned to it with everyone assigned to the reference category, as Stata's `margins` does. The built-in `get_margeff(dummy=True)` in statsmodels switches one dummy at a time and leaves the question's other dummies on, which distorts the effects in either direction: the gap for not voting in 2012 came out too small, and the gap for identifying as Chinese too large.
 
 ## Interpretation and limitations
 
-The models describe and predict; they do not identify causal effects. Past vote is best read as a summary of earlier partisanship (and is itself shaped by identity), so model (4) shows how much of identity's association with party runs through prior behavior rather than an independent effect of voting. The main sample covers 2012 and 2014 only, so it says nothing about later shifts such as the 2016 DPP victory.
+The models describe and predict; they do not identify causal effects. Past vote is best read as a summary of earlier partisanship (and is itself shaped by identity), so model (4) shows how much of identity's association with party runs through prior behavior rather than an independent effect of voting. The main sample covers 2012 to 2014 only, so it says nothing about later shifts such as the 2016 DPP victory.
 
 ## Differences from the original notebook
 

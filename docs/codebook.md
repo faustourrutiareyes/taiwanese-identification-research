@@ -23,8 +23,9 @@ Source column: `political_party`
 
 The question differs by wave. 2012 (F11) and 2014 (h5) ask which party the respondent supports.
 2013 (Q96) asks which party the respondent leans toward, and was skipped (跳答) by the 749 who
-had already named a party in Q95. The extract does not include Q95, so 2013 partisans are leaners
-and stay out of the main sample until `src/add_q95.py` adds it from the original file.
+had already named a party in Q95.
+Q95, added from the original file by `src/add_q95.py`, comes first: those who named a side in it
+are supporters, and those who named one only in Q96 are leaners. The table after this one lists Q95.
 
 | Raw answer | Recoded | 2012 | 2013 | 2014 |
 | --- | --- | ---: | ---: | ---: |
@@ -49,6 +50,21 @@ and stay out of the main sample until `src/add_q95.py` adds it from the original
 | 都差不多 | Other or none | 1,115 | 0 | 0 |
 | 都沒有/都支持 | Other or none | 0 | 838 | 0 |
 | 都沒有___都支持 | Other or none | 0 | 0 | 1,165 |
+
+| Answer to Q95 (2013) | Recoded | 2013 |
+| --- | --- | ---: |
+| 都沒有/都支持 | Other or none | 1,023 |
+| 國民黨 | KMT | 361 |
+| 民進黨 | DPP | 361 |
+| 泛藍 | KMT | 77 |
+| 泛綠 | DPP | 53 |
+| 拒答 | Other or none | 25 |
+| 有支持政黨,不願意回答 | Other or none | 20 |
+| 親民黨 | Other or none | 12 |
+| 其他政黨 | Other or none | 8 |
+| 不知道 | Other or none | 5 |
+| 新黨 | Other or none | 4 |
+| 台聯 | Other or none | 3 |
 
 ## `identity`: National self-identification
 

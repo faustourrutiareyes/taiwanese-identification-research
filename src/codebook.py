@@ -13,15 +13,22 @@ import pandas as pd
 
 from src import recode
 from src.build_sample import load_wave
-from src.config import ROOT, WAVES
+from src.config import Q95_PATH, ROOT, WAVES
 
 CODEBOOK_PATH = ROOT / "docs" / "codebook.md"
 
 PARTY_NOTE = [
     "The question differs by wave. 2012 (F11) and 2014 (h5) ask which party the respondent supports.",
     "2013 (Q96) asks which party the respondent leans toward, and was skipped (跳答) by the 749 who",
-    "had already named a party in Q95. The extract does not include Q95, so 2013 partisans are leaners",
-    "and stay out of the main sample until `src/add_q95.py` adds it from the original file.",
+    "had already named a party in Q95.",
+]
+WITHOUT_Q95 = [
+    "The extract does not include Q95, so 2013 partisans are leaners and stay out of the main sample",
+    "until `src/add_q95.py` adds it from the original file.",
+]
+WITH_Q95 = [
+    "Q95, added from the original file by `src/add_q95.py`, comes first: those who named a side in it",
+    "are supporters, and those who named one only in Q96 are leaners. The table after this one lists Q95.",
 ]
 
 # (raw column, analysis variable, description, rules, default label)
@@ -84,6 +91,15 @@ def crosswalk(
     return counts.reset_index().sort_values(["recoded", "raw"])
 
 
+def q95_table() -> list[str]:
+    counts = pd.read_csv(Q95_PATH, dtype=str)["q95"].value_counts()
+    recoded = recode.apply_rules(pd.Series(counts.index), recode.PARTY_RULES, "Other or none")
+    lines = ["| Answer to Q95 (2013) | Recoded | 2013 |", "| --- | --- | ---: |"]
+    for (answer, count), label in zip(counts.items(), recoded, strict=True):
+        lines.append(f"| {answer} | {label} | {count:,} |")
+    return lines
+
+
 def markdown_table(table: pd.DataFrame) -> list[str]:
     waves = [str(column) for column in table.columns[2:]]
     lines = ["| Raw answer | Recoded | " + " | ".join(waves) + " |"]
@@ -119,7 +135,7 @@ def main() -> None:
     for raw_column, variable, description, rules, default in VARIABLES:
         lines += [f"## `{variable}`: {description}", "", f"Source column: `{raw_column}`", ""]
         if variable == "party":
-            lines += [*PARTY_NOTE, ""]
+            lines += [*PARTY_NOTE, *(WITH_Q95 if Q95_PATH.exists() else WITHOUT_Q95), ""]
         if variable == "vote_2008":
             # 2014 reuses the column for a referendum-ballot question.
             lines += markdown_table(crosswalk(raw_column, rules, default, waves=(2012, 2013)))
@@ -128,6 +144,8 @@ def main() -> None:
             lines += ["", f'2014 answers to this column, all recoded to "Not asked": {listed}.']
         else:
             lines += markdown_table(crosswalk(raw_column, rules, default))
+        if variable == "party" and Q95_PATH.exists():
+            lines += ["", *q95_table()]
         lines.append("")
     CODEBOOK_PATH.parent.mkdir(parents=True, exist_ok=True)
     CODEBOOK_PATH.write_text("\n".join(lines), encoding="utf-8")

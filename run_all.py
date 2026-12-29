@@ -11,6 +11,7 @@ from src import (
     codebook,
     covariate_blocks,
     descriptives,
+    design_checks,
     interactions,
     ml_models,
     robustness,
@@ -40,6 +41,8 @@ def main() -> None:
     ml_models.main(fast=fast)
     print("\n== Step 7: figures quoted in the text of the paper ==")
     text_numbers.main()
+    print("\n== Step 8: clustered standard errors, weights and AUC intervals ==")
+    design_checks.main()
     print("\nDone. Tables are in output/tables/, figures in output/figures/.")
 
 

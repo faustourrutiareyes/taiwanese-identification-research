@@ -3,8 +3,11 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.formula.api as smf
+from scipy.stats import chi2
 
 from src import trend, waves
+from src.covariate_blocks import formula
 from src.waves import WAVES, check_against_report, harmonize, partisans, read_columns
 
 
@@ -170,6 +173,28 @@ def test_auc_matches_scikit_learn():
     rng = np.random.default_rng(0)
     y, score = rng.integers(0, 2, 200), rng.integers(0, 20, 200) / 20
     assert trend.auc(y, score) == pytest.approx(roc_auc_score(y, score))
+
+
+def test_likelihood_ratio_matches_statsmodels():
+    data = partisans(made_up_year(2013, 1.0, 3))
+    fewer, more = (trend.varying(trend.MODELS[name], data) for name in ("ses", "identity"))
+    data["constant"] = 0  # a flag that never varies must not count as a degree of freedom
+    fits = [
+        smf.logit(formula(terms), data=data).fit(disp=False, maxiter=200) for terms in (fewer, more)
+    ]
+    statistic, df = trend.likelihood_ratio(data, fewer, [*more, "constant"])
+    assert statistic == pytest.approx(2 * (fits[1].llf - fits[0].llf), abs=0.01)
+    assert df == data["identity"].nunique() - 1
+
+
+def test_class_tests_find_an_income_effect_only_among_taiwanese():
+    data = partisans(made_up_year(2023, 0.0, 4, n=3000))
+    assert chi2.sf(*trend.class_tests(data)["interacted"]) > 0.01
+    rich = (data["identity"] == "Taiwanese") & (data["income_household"] > 10)
+    data.loc[rich, "dpp"] = 1
+    tests = trend.class_tests(data)
+    assert chi2.sf(*tests["interacted"]) < 1e-6
+    assert chi2.sf(*tests["added"]) < 1e-6
 
 
 def test_full_run_writes_every_table(monkeypatch, tmp_path):

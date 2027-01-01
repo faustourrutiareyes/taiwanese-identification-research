@@ -13,6 +13,9 @@ For each year the step reports
   and the gain from adding identity and then the stance on independence,
 * average marginal effects with standard errors clustered by township,
 * one test per measure of a steady change over the eight years,
+* the DPP's share of supporters by identity and by education,
+* whether income and education add to model (3), and whether they matter differently
+  for people who identify as Taiwanese,
 * the same gains when small parties join their camp and when leaners are added.
 
 The AUC comes from 5-fold cross-validation repeated with different folds, with
@@ -35,7 +38,7 @@ import numpy as np
 import pandas as pd
 import patsy
 import statsmodels.formula.api as smf
-from scipy.stats import norm, rankdata, t
+from scipy.stats import chi2, norm, rankdata, t
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import RepeatedStratifiedKFold
 from sklearn.pipeline import make_pipeline
@@ -43,6 +46,7 @@ from sklearn.preprocessing import StandardScaler
 
 from src.config import FIGURE_DIR, N_FOLDS, SEED, TABLE_DIR, ensure_output_dirs
 from src.covariate_blocks import BLOCKS, formula
+from src.interactions import EDUCATION, INCOME
 from src.marginal_effects import average_marginal_effects
 from src.robustness import drop_perfect_predictors, without_wave
 from src.tables import format_p_value, markdown_header, markdown_row, write_lines
@@ -290,6 +294,72 @@ def trend_table(results: dict, effects: dict) -> list[str]:
     return lines
 
 
+def dpp_share_table(years: dict[int, pd.DataFrame]) -> list[str]:
+    groups = [
+        ("identity", "Taiwanese"),
+        ("identity", "Both"),
+        ("education", "Primary or less"),
+        ("education", "Senior high"),
+        ("education", "University"),
+    ]
+    lines = markdown_header([group for _, group in groups], corner="DPP share among")
+    for year, sample in years.items():
+        data = partisans(sample)
+        cells = []
+        for column, group in groups:
+            dpp = data.loc[data[column] == group, "dpp"]
+            cells.append(f"{dpp.mean():.1%} (n = {len(dpp):,})")
+        lines.append(markdown_row(str(year), cells))
+    return lines
+
+
+def likelihood_ratio(data: pd.DataFrame, fewer: list[str], more: list[str]) -> tuple[float, int]:
+    """Statistic and degrees of freedom for adding terms to a logit.
+
+    A rare combination of answers can belong to one party only. Its coefficient then
+    grows without limit while the likelihood settles, so the fit only has to reach
+    that limit, and the small ridge penalty that gets it there is negligible.
+    """
+
+    def fit(terms: list[str]) -> tuple[float, int]:
+        X = patsy.dmatrix(" + ".join(terms), data, return_type="dataframe")
+        scaled = StandardScaler().fit_transform(X.drop(columns="Intercept"))
+        model = LogisticRegression(C=1e6, max_iter=20000, tol=1e-8).fit(scaled, data["dpp"])
+        p = model.predict_proba(scaled)[np.arange(len(data)), data["dpp"].to_numpy(dtype=int)]
+        return float(np.log(p).sum()), int(np.linalg.matrix_rank(X.to_numpy()))
+
+    (small, small_rank), (large, large_rank) = fit(fewer), fit(more)
+    return 2 * (large - small), large_rank - small_rank
+
+
+def class_tests(data: pd.DataFrame) -> dict[str, tuple[float, int]]:
+    """Does class add to identity and independence, and does it depend on identity?"""
+    data = data.assign(taiwanese=(data["identity"] == "Taiwanese").astype(int))
+    model_3 = MODELS["independence"]
+    without_class = [term for term in model_3 if term not in INCOME_AND_EDUCATION]
+    return {
+        "added": likelihood_ratio(data, without_class, model_3),
+        "interacted": likelihood_ratio(data, model_3, model_3 + INCOME + EDUCATION),
+    }
+
+
+def class_table(tests: dict[int, dict[str, tuple[float, int]]]) -> list[str]:
+    """One test per year, and one for all years together, whose samples are independent."""
+    columns = ["Income and education added", "Income and education times Taiwanese"]
+    lines = markdown_header(columns, corner="Likelihood-ratio tests in model (3)")
+    together = {
+        name: tuple(sum(tests[year][name][i] for year in tests) for i in (0, 1))
+        for name in ("added", "interacted")
+    }
+    for label, row in [*((str(year), tests[year]) for year in tests), ("All years", together)]:
+        cells = [
+            f"{statistic:.1f} (df = {df}, p-value {format_p_value(chi2.sf(statistic, df))})"
+            for statistic, df in (row["added"], row["interacted"])
+        ]
+        lines.append(markdown_row(label, cells))
+    return lines
+
+
 def robustness_table(years: dict[int, pd.DataFrame], main: dict) -> list[str]:
     definitions = {"camp": "Small parties join their camp", "party_or_lean": "Leaners added"}
     columns = ["Main definition", *definitions.values()]
@@ -389,6 +459,14 @@ def main() -> None:
         "## Steady change over the eight years",
         "",
         *trend_table(results, effects),
+        "",
+        "## DPP share by identity and education",
+        "",
+        *dpp_share_table(years),
+        "",
+        "## Is class hiding inside identity?",
+        "",
+        *class_table({year: class_tests(partisans(sample)) for year, sample in years.items()}),
         "",
         "## Other definitions of a supporter",
         "",

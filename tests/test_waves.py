@@ -93,6 +93,8 @@ def test_income_and_age():
     assert coded(2023, "income_personal", income_personal=4) == 2.5
     assert coded(2023, "income_household", income_household=26) == 125.0
     assert coded(2023, "income_household_missing", income_household=-8) == 1
+    assert coded(2015, "income_personal_missing", income_personal=24) == 0
+    assert coded(2010, "income_personal_missing", income_personal=24) == 1
     assert coded(2023, "age", birth_year=50) == 62
     assert np.isnan(coded(2023, "age", birth_year=-7))
     assert np.isnan(coded(2012, "age", birth_year=0))

@@ -11,11 +11,13 @@ The files come from https://srda.sinica.edu.tw (direct download for members).
 Unpack each one in Data/srda/, which git ignores. Members may not pass the
 files on.
 
-Two questions differ between years, and trend.py keeps them apart:
+Three questions differ between years:
 
 * Party. 2003, 2013, 2014 and 2023 ask "which party are you a supporter of?"
   and accept a camp (pan-blue, pan-green). 2010, 2012, 2015 and 2020 ask which
   party the respondent supports more, and offer parties only.
+* Personal income. 2010 and 2015 ask about income from work. The other years
+  ask about all income, and 2003 does not say.
 * Independence. 2010, 2015 and 2020 offer independence, unification, the status
   quo or "it depends". The other years also offer "status quo now, independence
   later" and the same for unification, which are counted with the side they
@@ -94,6 +96,7 @@ class Wave:
     education: Codes = field(default_factory=lambda: EDUCATION)
     supporter_question: bool = False  # "which party are you a supporter of?"
     detailed_independence: bool = False  # offers "status quo now, ... later"
+    no_job_code: int | None = None  # personal income: has no job, counted as no income
     birth_years: tuple[int, int] = (-15, 95)  # ROC calendar; negative is before 1912
 
 
@@ -140,7 +143,7 @@ WAVES: dict[int, Wave] = {
         columns={
             "id": "id",
             "sex": "v1",
-            "birth_year": "v2y",
+            "birth_year": "v2y_r",
             "party": "v93",
             "lean": "v94",
             "identity": "v89",
@@ -270,7 +273,7 @@ WAVES: dict[int, Wave] = {
             "independence": "v85",
             "education": "v6a",
             "marital": "v7",
-            "income_personal": "v106",
+            "income_personal": "v106r",
             "income_household": "v108",
             "zip": "zip",
             "weight": "wsel",
@@ -285,6 +288,7 @@ WAVES: dict[int, Wave] = {
             "identity": {1: 1488, 2: 33, 3: 366, 4: 86},
             "independence": {1: 138, 2: 396, 3: 1313, 4: 96},
         },
+        no_job_code=24,
     ),
     2020: Wave(
         dataset="C00369_1",
@@ -434,6 +438,8 @@ def harmonize(raw: pd.DataFrame, year: int) -> pd.DataFrame:
         ("income_household", HOUSEHOLD_BRACKETS),
     ):
         midpoint = raw[column].map(brackets)
+        if column == "income_personal" and wave.no_job_code is not None:
+            midpoint = midpoint.mask(raw[column] == wave.no_job_code, 0.0)
         out[column] = midpoint.fillna(0.0)
         out[f"{column}_missing"] = midpoint.isna().astype(int)
     out["age_decades"] = out["age"] / 10

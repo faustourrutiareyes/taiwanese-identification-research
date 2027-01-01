@@ -210,3 +210,14 @@ def test_differences_from_extracts_counts_each_column(monkeypatch):
     counts = waves.differences_from_extracts(2014, sample.reset_index(drop=True))
     assert {name for name, n in counts.items() if n} == {"female"}
     assert counts["female"] == 1
+
+
+def test_yearly_trend_recovers_a_known_slope():
+    years = list(WAVES)
+    same = np.array([WAVES[year].supporter_question for year in years])
+    estimates = 0.4 + 0.1 * (np.array(years) - 2013) / 10 + 0.05 * same
+    slope, se, p_value = trend.yearly_trend(years, estimates, np.full(len(years), 0.01), same)
+    assert slope == pytest.approx(0.1)
+    assert 0 < se < 0.02 and p_value < 0.01
+    flat = trend.yearly_trend(years, estimates, np.full(len(years), 1.0), same)
+    assert flat[2] > 0.5

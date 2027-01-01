@@ -12,6 +12,7 @@ For each year the step reports
 * the out-of-sample AUC of income and education, of all socioeconomic variables,
   and the gain from adding identity and then the stance on independence,
 * average marginal effects with standard errors clustered by township,
+* one test per measure of a steady change over the eight years,
 * the same gains when small parties join their camp and when leaners are added.
 
 The AUC comes from 5-fold cross-validation repeated with different folds, with
@@ -34,7 +35,7 @@ import numpy as np
 import pandas as pd
 import patsy
 import statsmodels.formula.api as smf
-from scipy.stats import norm, rankdata
+from scipy.stats import norm, rankdata, t
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import RepeatedStratifiedKFold
 from sklearn.pipeline import make_pipeline
@@ -44,7 +45,7 @@ from src.config import FIGURE_DIR, N_FOLDS, SEED, TABLE_DIR, ensure_output_dirs
 from src.covariate_blocks import BLOCKS, formula
 from src.marginal_effects import average_marginal_effects
 from src.robustness import drop_perfect_predictors, without_wave
-from src.tables import markdown_header, markdown_row, write_lines
+from src.tables import format_p_value, markdown_header, markdown_row, write_lines
 from src.text_numbers import INCOME_AND_EDUCATION
 from src.waves import WAVES, load_all, partisans, usable
 
@@ -246,6 +247,49 @@ def change_table(results: dict, effects: dict) -> list[str]:
     return lines
 
 
+def yearly_trend(
+    years: list[int], estimates: np.ndarray, errors: np.ndarray, supporter_question: np.ndarray
+) -> tuple[float, float, float]:
+    """Change per decade, its standard error and p-value, from one line through every year.
+
+    Each year counts by its precision, and years with the other party question may
+    sit higher or lower. When the years scatter more around the line than their own
+    standard errors explain, the standard error grows to match.
+    """
+    decades = (np.array(years) - np.mean(years)) / 10
+    X = np.column_stack([np.ones(len(years)), decades, supporter_question.astype(float)])
+    precision = 1 / errors**2
+    covariance = np.linalg.inv((X * precision[:, None]).T @ X)
+    line = covariance @ (X.T @ (precision * estimates))
+    spare = len(years) - X.shape[1]
+    scatter = (precision * (estimates - X @ line) ** 2).sum() / spare
+    se = float(np.sqrt(covariance[1, 1] * max(1.0, scatter)))
+    return float(line[1]), se, float(2 * t.sf(abs(line[1] / se), spare))
+
+
+def trend_table(results: dict, effects: dict) -> list[str]:
+    years = list(results)
+    same = np.array([WAVES[year].supporter_question for year in years])
+    measures = {
+        "AUC, income and education": [
+            (results[y][0]["class"], results[y][1]["class"].std()) for y in years
+        ],
+        "AUC gain from identity": [
+            (results[y][0]["identity_gain"], results[y][1]["identity_gain"].std()) for y in years
+        ],
+        "Taiwanese vs. both, model (2)": [effects[y][0]["taiwanese_2"] for y in years],
+        "Taiwanese vs. both, model (3)": [effects[y][0]["taiwanese_3"] for y in years],
+    }
+    lines = markdown_header(["Change per decade", "95% interval", "p-value"], corner="Measure")
+    for name, pairs in measures.items():
+        estimates, errors = np.array(pairs, dtype=float).T
+        slope, se, p_value = yearly_trend(years, estimates, errors, same)
+        margin = t.ppf(0.975, len(years) - 3) * se
+        cells = [f"{slope:+.3f}", f"[{slope - margin:.3f}, {slope + margin:.3f}]"]
+        lines.append(markdown_row(name, [*cells, format_p_value(p_value)]))
+    return lines
+
+
 def robustness_table(years: dict[int, pd.DataFrame], main: dict) -> list[str]:
     definitions = {"camp": "Small parties join their camp", "party_or_lean": "Leaners added"}
     columns = ["Main definition", *definitions.values()]
@@ -300,14 +344,15 @@ def plot(results: dict, effects: dict) -> None:
             capsize=3,
             label=text,
         )
-    right.axhline(0, color="grey", linewidth=1, linestyle=":")
+    right.set_ylim(0, 0.8)
     right.set_ylabel("Effect on the probability of supporting the DPP")
     right.set_title("Taiwanese versus both, model (2)", fontsize=10)
     right.legend(
-        frameon=False, fontsize=8, loc="lower left", title="Party question", title_fontsize=8
+        frameon=False, fontsize=8, loc="lower right", title="Party question", title_fontsize=8
     )
     for axis in (left, right):
-        axis.set_xticks(years, [str(y) if y != 2013 else "" for y in years], rotation=45)
+        axis.set_xticks(years, [f"'{year % 100:02d}" for year in years])
+        axis.set_xlabel("Survey year")
         axis.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     fig.savefig(FIGURE_DIR / "trend.png", dpi=200)
@@ -340,6 +385,10 @@ def main() -> None:
         "## Changes between years with the same party question",
         "",
         *change_table(results, effects),
+        "",
+        "## Steady change over the eight years",
+        "",
+        *trend_table(results, effects),
         "",
         "## Other definitions of a supporter",
         "",

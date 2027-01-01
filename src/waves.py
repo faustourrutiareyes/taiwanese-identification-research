@@ -11,11 +11,13 @@ The files come from https://srda.sinica.edu.tw (direct download for members).
 Unpack each one in Data/srda/, which git ignores. Members may not pass the
 files on.
 
-Three questions differ between years:
+Four questions differ between years:
 
 * Party. 2003, 2013, 2014 and 2023 ask "which party are you a supporter of?"
   and accept a camp (pan-blue, pan-green). 2010, 2012, 2015 and 2020 ask which
   party the respondent supports more, and offer parties only.
+* Identity. 2010, 2015 and 2020 ask which label fits the respondent best. The
+  other years ask whether the respondent is Taiwanese, Chinese or both.
 * Personal income. 2010 and 2015 ask about income from work. The other years
   ask about all income, and 2003 does not say.
 * Independence. 2010, 2015 and 2020 offer independence, unification, the status

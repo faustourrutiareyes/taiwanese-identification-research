@@ -125,6 +125,15 @@ def test_read_columns_returns_codes_under_our_names(tmp_path):
     assert out["sex"].tolist() == [1, 2]
 
 
+@pytest.mark.parametrize("year", WAVES)
+def test_files_with_one_byte_columns_can_be_coded(tmp_path, year):
+    wave = WAVES[year]
+    frame = answers(year).rename(columns=wave.columns).astype("int8")
+    frame.to_stata(tmp_path / "x.dta", write_index=False)
+    sample = harmonize(read_columns(tmp_path / "x.dta", wave.columns), year)
+    assert sample["age"].tolist() == [year - 1961]
+
+
 def made_up_year(year: int, pull: float, seed: int, n: int = 1500) -> pd.DataFrame:
     """Answers where Taiwanese identity moves party support by `pull` logits."""
     rng = np.random.default_rng(seed)

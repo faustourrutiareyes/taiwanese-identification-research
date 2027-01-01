@@ -365,7 +365,8 @@ def read_wave(year: int) -> pd.DataFrame:
 def read_columns(path: Path, columns: Mapping[str, str]) -> pd.DataFrame:
     raw = pd.read_stata(path, columns=list(columns.values()), convert_categoricals=False)
     raw = raw.rename(columns={theirs: ours for ours, theirs in columns.items()})
-    return raw.apply(pd.to_numeric, errors="coerce")
+    # Stata stores small numbers in one byte, too few for a birth year plus 1911.
+    return raw.apply(pd.to_numeric, errors="coerce").astype(float)
 
 
 def check_against_report(raw: pd.DataFrame, year: int) -> None:

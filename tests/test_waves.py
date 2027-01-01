@@ -167,6 +167,14 @@ def test_trend_finds_a_stronger_identity_effect(monkeypatch):
     assert all(se > 0 for _, se in effects)
 
 
+def test_log_odds_recover_the_pull_of_identity():
+    """The fake data moves support by 2 logits, whatever the other answers are."""
+    effects, _ = trend.clustered_effects(partisans(made_up_year(2013, 2.0, 5, n=6000)))
+    for name in trend.LOG_ODDS:
+        effect, se = effects[name]
+        assert abs(effect - 2.0) < 3 * se < 0.6
+
+
 def test_auc_matches_scikit_learn():
     from sklearn.metrics import roc_auc_score
 

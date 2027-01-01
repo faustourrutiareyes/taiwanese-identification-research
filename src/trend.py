@@ -11,7 +11,8 @@ For each year the step reports
 * who the supporters are, and how they and all adults answer on identity,
 * the out-of-sample AUC of income and education, of all socioeconomic variables,
   and the gain from adding identity and then the stance on independence,
-* average marginal effects with standard errors clustered by township,
+* average marginal effects with standard errors clustered by township, and the same
+  effects as odds ratios, which do not move with the DPP's overall share,
 * one test per measure of a steady change over the eight years,
 * the DPP's share of supporters by identity and by education,
 * whether income and education add to model (3), and whether they matter differently
@@ -72,6 +73,10 @@ EFFECTS = {
     "independence_3": ("independence", INDEPENDENCE),
 }
 
+# The same effects as log odds. An effect in points also moves with the DPP's overall
+# share, because it has little room to grow where support is already rare or common.
+LOG_ODDS = {"log_odds_2": "taiwanese_2", "log_odds_3": "taiwanese_3"}
+
 # Pairs of years that asked the party question the same way.
 COMPARISONS = [(2003, 2013), (2013, 2023), (2003, 2023), (2010, 2015), (2015, 2020), (2010, 2020)]
 
@@ -124,21 +129,23 @@ def varying(terms: list[str], data: pd.DataFrame) -> list[str]:
 
 
 def clustered_effects(data: pd.DataFrame) -> tuple[dict[str, tuple[float, float]], list[str]]:
-    """Average marginal effects as (effect, standard error), clustered by township."""
+    """Average marginal effects and log odds as (effect, standard error), by township."""
     data, dropped = drop_perfect_predictors(data)
     groups = pd.factorize(data["township"])[0]
-    tables = {
-        model: average_marginal_effects(
-            smf.logit(formula(varying(MODELS[model], data)), data=data).fit(
-                disp=False, maxiter=200, cov_type="cluster", cov_kwds={"groups": groups}
-            )
+    fits = {
+        model: smf.logit(formula(varying(MODELS[model], data)), data=data).fit(
+            disp=False, maxiter=200, cov_type="cluster", cov_kwds={"groups": groups}
         )
         for model in ("identity", "independence")
     }
+    tables = {model: average_marginal_effects(fit) for model, fit in fits.items()}
     effects = {
         name: (tables[model].loc[term, "ame"], tables[model].loc[term, "se"])
         for name, (model, term) in EFFECTS.items()
     }
+    for name, effect in LOG_ODDS.items():
+        model, term = EFFECTS[effect]
+        effects[name] = (fits[model].params[term], fits[model].bse[term])
     return effects, dropped
 
 
@@ -226,24 +233,40 @@ def effect_table(effects: dict[int, tuple[dict, list[str]]]) -> list[str]:
     return lines
 
 
+def odds_table(effects: dict[int, tuple[dict, list[str]]]) -> list[str]:
+    """Odds ratios, which do not move with the DPP's overall share."""
+    lines = markdown_header(["Model (2)", "Model (3)"], corner="Odds ratio, Taiwanese vs. both")
+    for year, (values, _) in effects.items():
+        cells = []
+        for name in LOG_ODDS:
+            effect, se = values[name]
+            low, high = np.exp([effect - norm.ppf(0.975) * se, effect + norm.ppf(0.975) * se])
+            cells.append(f"{np.exp(effect):.1f} [{low:.1f}, {high:.1f}]")
+        lines.append(markdown_row(str(year), cells))
+    return lines
+
+
 def change_table(results: dict, effects: dict) -> list[str]:
     """Later year minus earlier year, for years with the same party question."""
     columns = [
         "AUC, income and education",
+        "AUC, model (3)",
         "AUC gain from identity",
         "Taiwanese vs. both, model (2)",
         "Taiwanese vs. both, model (3)",
+        "Log odds, model (2)",
+        "Log odds, model (3)",
     ]
     lines = markdown_header(columns, corner="Change")
     for first, last in COMPARISONS:
         cells = []
-        for name in ("class", "identity_gain"):
+        for name in ("class", "independence", "identity_gain"):
             change = results[last][0][name] - results[first][0][name]
             # Draws of two years are independent, and the seeds must not pair them up.
             order = np.random.default_rng(SEED).permutation(N_BOOTSTRAP)
             spread = results[last][1][name] - results[first][1][name][order]
             cells.append(f"{change:+.3f} {interval(spread)}")
-        for name in ("taiwanese_2", "taiwanese_3"):
+        for name in ("taiwanese_2", "taiwanese_3", *LOG_ODDS):
             (late, late_se), (early, early_se) = effects[last][0][name], effects[first][0][name]
             change, se = late - early, float(np.hypot(late_se, early_se))
             cells.append(f"{change:+.3f} {normal_interval(change, se)}")
@@ -278,11 +301,16 @@ def trend_table(results: dict, effects: dict) -> list[str]:
         "AUC, income and education": [
             (results[y][0]["class"], results[y][1]["class"].std()) for y in years
         ],
+        "AUC, model (3)": [
+            (results[y][0]["independence"], results[y][1]["independence"].std()) for y in years
+        ],
         "AUC gain from identity": [
             (results[y][0]["identity_gain"], results[y][1]["identity_gain"].std()) for y in years
         ],
         "Taiwanese vs. both, model (2)": [effects[y][0]["taiwanese_2"] for y in years],
         "Taiwanese vs. both, model (3)": [effects[y][0]["taiwanese_3"] for y in years],
+        "Log odds, model (2)": [effects[y][0]["log_odds_2"] for y in years],
+        "Log odds, model (3)": [effects[y][0]["log_odds_3"] for y in years],
     }
     lines = markdown_header(["Change per decade", "95% interval", "p-value"], corner="Measure")
     for name, pairs in measures.items():
@@ -451,6 +479,10 @@ def main() -> None:
         "## Average marginal effects on supporting the DPP",
         "",
         *effect_table(effects),
+        "",
+        "## The same effects as odds ratios",
+        "",
+        *odds_table(effects),
         "",
         "## Changes between years with the same party question",
         "",
